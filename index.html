@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kjøkken">
+<meta name="theme-color" content="#0a1410">
+<title>Kjøkken</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<!-- iPad launch screens (shown while the app starts from the Home Screen) -->
+<link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: landscape)" href="splash/1024x768.png">
+<link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (orientation: portrait)" href="splash/768x1024.png">
+<link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (orientation: landscape)" href="splash/1080x810.png">
+<link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (orientation: portrait)" href="splash/810x1080.png">
+<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1112px) and (orientation: landscape)" href="splash/1112x834.png">
+<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1112px) and (orientation: portrait)" href="splash/834x1112.png">
+<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (orientation: landscape)" href="splash/1194x834.png">
+<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (orientation: portrait)" href="splash/834x1194.png">
+<link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (orientation: landscape)" href="splash/1366x1024.png">
+<link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (orientation: portrait)" href="splash/1024x1366.png">
+<style>
+  /* Written for Safari on iOS 12+: no flex `gap`, no `inset`, no optional chaining. */
+  :root {
+    --bg: #0e0f12; --panel: #17191e; --line: #2a2d35;
+    --text: #f4f4f6; --muted: #9a9ca6; --dim: #6b6e78;
+    --green: #3fd07a; --amber: #ffb547; --red: #ff6b6b; --bar: #4a5060; --accent: #7aa2ff;
+    --gold: #9a9ca6; --holly: transparent;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); overflow: hidden;
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         font-variant-numeric: tabular-nums;
+         -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+         -webkit-tap-highlight-color: transparent; }
+
+  #app { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+         display: flex; flex-direction: column; padding: 1.6vh 1.6vw; }
+
+  /* Top bar (clock strip) */
+  #topbar { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.2vh; }
+  #topbar.off { display: none; }
+  #clock { font-size: 11vh; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  #date { font-size: 3.6vh; color: var(--muted); text-transform: capitalize; }
+  #xmas { display: none; font-size: 3.6vh; color: var(--gold); white-space: nowrap; }
+  body.jul #xmas { display: block; }
+
+  /* Grid of boxes */
+  #grid { flex: 1; min-height: 0; display: grid; grid-gap: 1.2vh 1.2vw; gap: 1.2vh 1.2vw; }
+
+  /* A box. Its font-size is set by JS (fit()), and everything inside is sized in em,
+     so each building block scales to the size of its box. */
+  .box { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 2vh;
+         padding: 2.2em; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+  .box > h2 { margin: 0 0 .7em; font-size: 2.8em; font-weight: 600; color: var(--muted);
+              text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .box > .content { flex: 1; min-height: 0; position: relative; }
+  .box > .status { margin-top: .8em; font-size: 2.2em; color: var(--dim); white-space: nowrap; }
+  .box > .status.warn { color: var(--amber); }
+  .msg { color: var(--muted); font-size: 3.4em; text-align: center; padding-top: 3em; }
+  .unit { color: var(--muted); font-weight: 500; }
+
+  /* Clock block */
+  .b-clock .content { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .c-time { font-size: 30em; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .c-date { font-size: 6em; color: var(--muted); text-transform: capitalize; margin-top: .3em; }
+  .c-xmas { font-size: 5em; color: var(--gold); margin-top: .4em; display: none; }
+  body.jul .c-xmas { display: block; }
+
+  /* Weather block */
+  .b-weather .content { display: grid; grid-template-columns: 100%;
+    grid-template-rows: auto auto 1fr; grid-template-areas: "left" "hours" "tom"; }
+  .b-weather.wide .content { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr;
+    grid-template-areas: "left hours" "tom hours"; grid-column-gap: 6em; }
+  .wx-left { grid-area: left; }
+  .wx-now { display: flex; align-items: center; }
+  .wx-icon { font-size: 16em; line-height: 1; margin-right: .1em; }
+  .wx-temp { font-size: 20em; font-weight: 700; line-height: 1; letter-spacing: -.03em; }
+  .wx-sub { font-size: 3.6em; color: var(--muted); margin: .4em 0 .8em; }
+  .wx-hours { grid-area: hours; display: grid; grid-template-columns: auto auto 1fr auto;
+              grid-row-gap: 1em; grid-column-gap: 2.2em; align-items: center; align-content: start; }
+  .b-weather.wide .wx-hours { align-content: center; }
+  .wx-hours .t { font-size: 4.6em; color: var(--muted); }
+  .wx-hours .i { font-size: 5em; line-height: 1; }
+  .wx-hours .tp { font-size: 4.6em; font-weight: 600; }
+  .wx-hours .p { font-size: 3.6em; color: var(--accent); text-align: right; }
+  .wx-hours .p.zero { color: var(--dim); }
+  .wx-tom { grid-area: tom; align-self: end; border-top: 1px solid var(--line); padding-top: 1.6em; margin-top: 1.6em;
+            white-space: nowrap; }
+  .wx-tom span { margin-right: 1.2em; }
+  .wx-tom .lbl { font-size: 3.2em; color: var(--muted); margin-right: .45em; }
+  .wx-tom .lo, .wx-tom .hi { font-size: 4.4em; font-weight: 600; margin-right: .3em; }
+  .wx-tom .lo { color: var(--accent); } .wx-tom .hi { color: var(--amber); }
+
+  /* Price block */
+  .b-price .content { display: grid; grid-template-columns: 100%; grid-template-rows: auto 1fr;
+    grid-template-areas: "now" "chart"; }
+  .b-price.wide .content { grid-template-columns: 1fr 1.3fr; grid-template-rows: 100%;
+    grid-template-areas: "now chart"; grid-column-gap: 5em; }
+  .pr-now { grid-area: now; }
+  .pr-big { font-size: 18em; font-weight: 700; line-height: 1; letter-spacing: -.03em; }
+  .pr-big .unit { font-size: .22em; margin-left: .3em; letter-spacing: 0; }
+  .pr-sub { font-size: 3.6em; color: var(--muted); margin: .5em 0 1em; }
+  .pr-sub b { color: var(--green); font-weight: 600; }
+  .pr-chart { grid-area: chart; position: relative; min-height: 0; }
+  .pr-chart svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+  .pr-chart text { fill: var(--dim); }
+
+  /* Departures block */
+  .deps { display: grid; grid-template-columns: 100%; grid-row-gap: 1.6em; }
+  .b-departures.wide .deps { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column; grid-column-gap: 6em; }
+  .dep { display: grid; grid-template-columns: 10em 1fr auto; grid-column-gap: 2em; align-items: center; }
+  .line { background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 4.2em;
+          border-radius: .25em; text-align: center; padding: .12em 0; }
+  .line.tram { background: #3fb6d0; } .line.metro { background: #ff8a3d; }
+  .line.rail { background: #e05c8c; } .line.water { background: #5b8def; }
+  .dest { font-size: 4.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .dest small { display: block; font-size: .55em; color: var(--amber); }
+  .when { font-size: 6.6em; font-weight: 700; text-align: right; white-space: nowrap; }
+  .when.soon { color: var(--green); }
+  .when.cancel { color: var(--red); font-size: 4em; }
+  .when .rt { display: inline-block; width: .18em; height: .18em; border-radius: 50%;
+              background: var(--green); vertical-align: middle; margin-right: .15em; opacity: .8; }
+
+  /* ---------- Christmas theme ---------- */
+  body.jul {
+    --bg: #0a1410; --panel: rgba(18, 34, 27, .82); --line: #2c4a3b;
+    --gold: #e8c26a; --holly: #c8323c;
+    background: radial-gradient(ellipse at 50% -10%, #173326 0%, #0a1410 55%, #07100c 100%) fixed;
+  }
+  body.jul #app { padding-top: 3.4vh; }
+  body.jul .box { border-color: rgba(232, 194, 106, .28);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .14), 0 0 3vh rgba(0, 0, 0, .35); }
+  body.jul .box > h2 { color: var(--gold); }
+  body.jul .box > h2:before { content: "✦"; color: var(--holly); margin-right: .5em; }
+  body.jul .wx-tom { border-top-color: rgba(232, 194, 106, .25); }
+  body.jul #clock, body.jul .c-time { text-shadow: 0 0 .2em rgba(232, 194, 106, .25); }
+  #lights { display: none; position: fixed; top: 0; left: 0; right: 0; height: 3vh; z-index: 2;
+            pointer-events: none; justify-content: space-around; align-items: flex-start; }
+  body.jul #lights { display: flex; }
+  #lights:before { content: ""; position: absolute; left: 0; right: 0; top: .5vh; height: 1px; background: rgba(255,255,255,.15); }
+  #lights i { position: relative; width: 1.1vh; height: 1.6vh; margin-top: .5vh;
+              border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+              background: var(--c); box-shadow: 0 0 1.2vh .2vh var(--c);
+              -webkit-animation: twinkle 2.6s ease-in-out infinite; animation: twinkle 2.6s ease-in-out infinite;
+              -webkit-animation-delay: var(--d); animation-delay: var(--d); }
+  @-webkit-keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; box-shadow: none; } }
+  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; box-shadow: none; } }
+  #snow { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  body.jul #snow { display: block; }
+  #app { z-index: 1; }
+
+  /* ---------- Night dimming ---------- */
+  #dim { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; opacity: 0;
+         pointer-events: none; z-index: 5; transition: opacity 2s; }
+  #dim.on { opacity: .62; }
+
+  /* ---------- Settings ---------- */
+  #gear { position: fixed; right: 1.2vw; bottom: 1vh; z-index: 6; font-size: 3.2vh; color: var(--text);
+          opacity: .18; background: none; border: 0; padding: 1vh; cursor: pointer; }
+  #settings { position: fixed; top: 0; right: 0; bottom: 0; width: 44vw; z-index: 10;
+              background: #121417; border-left: 1px solid var(--line); padding: 3vh 2.4vw 4vh;
+              overflow-y: auto; -webkit-overflow-scrolling: touch; display: none; }
+  body.setup #settings { display: block; }
+  body.setup #app { right: 44vw; }
+  body.setup #gear, body.setup #xmas { display: none; }
+  #settings h1 { font-size: 4vh; margin: 0 0 .6vh; }
+  #settings .hint { color: var(--muted); font-size: 2vh; margin: 0 0 2.4vh; }
+  #settings h3 { font-size: 2.1vh; color: var(--muted); text-transform: uppercase; letter-spacing: .08em;
+                 margin: 2.6vh 0 1vh; font-weight: 600; }
+  .seg { display: flex; flex-wrap: wrap; margin: -.4vh; }
+  .seg button { font: inherit; font-size: 2.3vh; min-height: 6vh; padding: 0 1.6vw; margin: .4vh;
+                border-radius: 1.2vh; border: 1px solid var(--line); background: #1c1f24; color: var(--text);
+                cursor: pointer; flex: 1 1 auto; }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: #0e0f12; font-weight: 600; }
+  .lay { display: inline-flex; width: 4.2vh; height: 2.8vh; margin-right: .8vw; vertical-align: middle; }
+  .lay i { flex: 1; border: 2px solid currentColor; border-radius: 3px; margin-right: 2px; opacity: .8; }
+  .lay i:last-child { margin-right: 0; }
+  .row { display: flex; align-items: center; margin-top: 1vh; }
+  .row label { font-size: 2.3vh; color: var(--muted); margin-right: 1vw; }
+  .row select { font: inherit; font-size: 2.3vh; min-height: 5.4vh; padding: 0 1vw; margin-right: 2vw;
+                border-radius: 1vh; background: #1c1f24; color: var(--text); border: 1px solid var(--line); }
+  .actions { display: flex; margin-top: 3.6vh; }
+  .actions button { font: inherit; font-size: 2.5vh; min-height: 7vh; flex: 1; border-radius: 1.2vh; cursor: pointer;
+                    border: 1px solid var(--line); background: #1c1f24; color: var(--text); }
+  .actions button + button { margin-left: 1vw; }
+  .actions .primary { background: var(--green); border-color: var(--green); color: #0e0f12; font-weight: 700; }
+
+  @media (orientation: portrait) {
+    #settings { top: auto; left: 0; width: auto; height: 55vh; border-left: 0; border-top: 1px solid var(--line); padding: 2.4vh 4vw 4vh; }
+    body.setup #app { right: 0; bottom: 55vh; }
+    #topbar { flex-wrap: wrap; }
+    body.jul #xmas { order: 3; width: 100%; margin-top: .6vh; font-size: 2.6vh; }
+  }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div id="lights"></div>
+
+<div id="app">
+  <header id="topbar">
+    <div id="clock">--:--</div>
+    <div id="xmas"></div>
+    <div id="date"></div>
+  </header>
+  <main id="grid"></main>
+</div>
+
+<div id="dim"></div>
+<button id="gear" aria-label="Oppsett">⚙︎</button>
+
+<aside id="settings" aria-label="Oppsett">
+  <h1>Oppsett</h1>
+  <p class="hint">Endringene vises med en gang. Åpne oppsettet igjen ved å holde fingeren på skjermen.</p>
+
+  <h3>Oppdeling</h3>
+  <div class="seg" id="setLayout"></div>
+
+  <h3>Klokkestripe øverst</h3>
+  <div class="seg" id="setTopbar"></div>
+
+  <div id="setBoxes"></div>
+
+  <h3>Julepynt</h3>
+  <div class="seg" id="setJul"></div>
+
+  <h3>Nattdemping</h3>
+  <div class="seg" id="setDim"></div>
+  <div class="row" id="setDimHours">
+    <label for="dimFrom">Fra</label><select id="dimFrom"></select>
+    <label for="dimTo">til</label><select id="dimTo"></select>
+  </div>
+
+  <h3>Prisområde</h3>
+  <div class="seg" id="setArea"></div>
+
+  <div class="actions">
+    <button id="btnReset">Tilbakestill</button>
+    <button id="btnDone" class="primary">Ferdig</button>
+  </div>
+</aside>
+
+<script>
+/* =====================================================================
+   FIXED SETTINGS – edit here, or override in the address, e.g.
+   index.html?stop=NSR:StopPlace:12345&client=firma-app&lat=59.9&lon=10.7
+   `stop` may be an NSR:StopPlace ID or a stop name (looked up via Entur).
+   Layout, blocks, Christmas theme, night dimming and price area are chosen
+   in the app itself (hold a finger on the screen, or tap ⚙︎).
+   ===================================================================== */
+var CONFIG = {
+  stop: 'Kristian Auberts vei',
+  clientName: 'hjemme-kjokkenskjerm',
+  lat: 59.946,   // Røa
+  lon: 10.640,
+};
+
+// ---- LOGIC START (pure functions, no DOM) ----
+const TZ = 'Europe/Oslo';
+const pad = n => String(n).padStart(2, '0');
+
+const osloFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+function osloParts(d) {
+  const p = {};
+  osloFmt.formatToParts(d).forEach(x => { p[x.type] = x.value; });
+  return { y: +p.year, m: +p.month, d: +p.day, h: (+p.hour) % 24, min: +p.minute, s: +p.second };
+}
+const osloDateKey = d => { const p = osloParts(d); return `${p.y}-${pad(p.m)}-${pad(p.d)}`; };
+const hhmm = d => { const p = osloParts(d); return `${pad(p.h)}:${pad(p.min)}`; };
+
+function priceUrl(now, area) {
+  const p = osloParts(now);
+  return `https://www.hvakosterstrommen.no/api/v1/prices/${p.y}/${pad(p.m)}-${pad(p.d)}_${area}.json`;
+}
+
+/** 15-min (or hourly) entries -> hourly averages in øre/kWh. DST-safe key. */
+function toHourly(entries) {
+  const groups = new Map();
+  entries.forEach(e => {
+    const key = e.time_start.slice(11, 13) + e.time_start.slice(19);
+    if (!groups.has(key)) groups.set(key, { hour: e.time_start.slice(11, 13), start: e.time_start, end: e.time_end, sum: 0, n: 0 });
+    const g = groups.get(key); g.sum += e.NOK_per_kWh; g.n++; g.end = e.time_end;
+  });
+  return Array.from(groups.values()).sort((a, b) => new Date(a.start) - new Date(b.start))
+    .map(g => ({ hour: g.hour, start: g.start, end: g.end, ore: g.sum / g.n * 100 }));
+}
+const cheapestIdx = (hours, k) =>
+  new Set(hours.map((_, i) => i).sort((a, b) => hours[a].ore - hours[b].ore || a - b).slice(0, k));
+const currentIdx = (hours, now) =>
+  hours.findIndex(h => new Date(h.start) <= now && now < new Date(h.end));
+
+/** MET compact -> { now, next[6] } */
+function parseWeather(json, now) {
+  const ts = (json && json.properties && json.properties.timeseries) || [];
+  if (!ts.length) return null;
+  let ci = 0;
+  for (let i = 0; i < ts.length; i++) if (new Date(ts[i].time) <= now) ci = i;
+  const row = t => {
+    const n1 = t.data.next_1_hours || t.data.next_6_hours || {};
+    return {
+      time: new Date(t.time),
+      temp: t.data.instant.details.air_temperature,
+      wind: t.data.instant.details.wind_speed,
+      symbol: (n1.summary && n1.summary.symbol_code) || '',
+      precip: n1.details && n1.details.precipitation_amount != null ? n1.details.precipitation_amount : null,
+    };
+  };
+  const next = ts.filter(t => new Date(t.time) > now).slice(0, 6).map(row);
+  return { now: row(ts[ci]), next: next };
+}
+
+/** Min/max temperature for tomorrow (Oslo date), or null. */
+function tomorrowTemps(json, now) {
+  const ts = (json && json.properties && json.properties.timeseries) || [];
+  const p = osloParts(now);
+  const t = new Date(Date.UTC(p.y, p.m - 1, p.d + 1));
+  const key = `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+  const temps = ts.filter(x => osloDateKey(new Date(x.time)) === key)
+    .map(x => x.data.instant.details.air_temperature).filter(v => typeof v === 'number');
+  return temps.length ? { min: Math.min.apply(null, temps), max: Math.max.apply(null, temps) } : null;
+}
+
+function symbolEmoji(code) {
+  const c = code || '', night = c.indexOf('_night') >= 0, pol = c.indexOf('_polartwilight') >= 0;
+  const has = s => c.indexOf(s) >= 0, starts = s => c.indexOf(s) === 0;
+  if (has('thunder')) return '⛈️';
+  if (has('snow') || has('sleet')) return '🌨️';
+  if (has('rainshowers')) return night ? '🌧️' : '🌦️';
+  if (has('rain')) return '🌧️';
+  if (starts('fog')) return '🌫️';
+  if (starts('cloudy')) return '☁️';
+  if (starts('partlycloudy')) return night ? '☁️' : '⛅';
+  if (starts('fair')) return night ? '🌙' : '🌤️';
+  if (starts('clearsky')) return night || pol ? '🌙' : '☀️';
+  return '·';
+}
+
+function isChristmasSeason(now) {
+  const p = osloParts(now);
+  return p.m === 12 || (p.m === 1 && p.d <= 6);
+}
+function christmasText(now) {
+  const p = osloParts(now);
+  if (p.m === 12 && p.d < 24) { const n = 24 - p.d; return `🎄 ${n} ${n === 1 ? 'dag' : 'dager'} til julaften`; }
+  if (p.m === 12 && p.d <= 26) return '🎄 God jul!';
+  if (p.m === 12 || p.d === 1) return '🎆 Godt nytt år!';
+  return '🎄 God jul';
+}
+
+function whenText(expected, now) {
+  const sec = (expected - now) / 1000;
+  if (sec < 60) return { text: 'Nå', soon: true };
+  const min = Math.floor(sec / 60);
+  if (min < 15) return { text: `${min} min`, soon: min <= 5 };
+  return { text: hhmm(expected), soon: false };
+}
+
+function pickStop(geo, name) {
+  const norm = s => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const feats = ((geo && geo.features) || []).filter(f => /^NSR:StopPlace:/.test(f.properties.id));
+  if (!feats.length) return null;
+  const exact = feats.filter(f => norm(f.properties.name) === norm(name));
+  const pool = exact.length ? exact : feats;
+  const oslo = pool.filter(f => norm(f.properties.locality) === 'oslo' || norm(f.properties.county) === 'oslo')[0];
+  const f = oslo || pool[0];
+  return { id: f.properties.id, name: f.properties.name };
+}
+
+/** Is `hour` inside the night window [from, to) — the window may wrap midnight. */
+function inNight(hour, from, to) {
+  if (from === to) return false;
+  return from < to ? (hour >= from && hour < to) : (hour >= from || hour < to);
+}
+
+/** Size (in box-units) each block needs, in normal and wide form. */
+const BLOCK_SPEC = {
+  clock:      { normal: { w: 92,  h: 56 } },
+  weather:    { normal: { w: 86,  h: 94 }, wide: { w: 134, h: 58 } },
+  price:      { normal: { w: 62,  h: 80 }, wide: { w: 136, h: 50 } },
+  departures: { normal: { w: 62,  h: 80 }, wide: { w: 136, h: 62 } },
+};
+/** Pick font unit (px) and form for a block in a box of w×h px. */
+function fitBlock(block, w, h) {
+  const spec = BLOCK_SPEC[block];
+  const uN = Math.min(w / spec.normal.w, h / spec.normal.h);
+  const uW = spec.wide ? Math.min(w / spec.wide.w, h / spec.wide.h) : 0;
+  // Prefer the wide form in wide boxes, even if its text ends up slightly smaller.
+  return uW >= uN * 0.85 ? { u: uW, wide: true } : { u: uN, wide: false };
+}
+
+const DEFAULTS = { layout: 3, topbar: true, blocks: ['weather', 'price', 'departures'],
+                   jul: 'auto', dim: false, dimFrom: 23, dimTo: 6, area: 'NO1' };
+const BLOCKS = ['clock', 'weather', 'price', 'departures'];
+/** Merge stored settings over defaults, ignoring anything invalid. */
+function cleanSettings(s) {
+  const o = JSON.parse(JSON.stringify(DEFAULTS));
+  if (!s || typeof s !== 'object') return o;
+  if ([1, 2, 3].indexOf(s.layout) >= 0) o.layout = s.layout;
+  if (typeof s.topbar === 'boolean') o.topbar = s.topbar;
+  if (Array.isArray(s.blocks)) for (let i = 0; i < 3; i++) if (BLOCKS.indexOf(s.blocks[i]) >= 0) o.blocks[i] = s.blocks[i];
+  if (['auto', 'on', 'off'].indexOf(s.jul) >= 0) o.jul = s.jul;
+  if (typeof s.dim === 'boolean') o.dim = s.dim;
+  if (s.dimFrom >= 0 && s.dimFrom < 24) o.dimFrom = s.dimFrom | 0;
+  if (s.dimTo >= 0 && s.dimTo < 24) o.dimTo = s.dimTo | 0;
+  if (/^NO[1-5]$/.test(s.area)) o.area = s.area;
+  return o;
+}
+// ---- LOGIC END ----
+
+/* ---------- Helpers & state ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt1 = v => v.toLocaleString('nb-NO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+const q = new URLSearchParams(location.search);
+const cfg = {
+  stop: q.get('stop') || CONFIG.stop,
+  client: q.get('client') || CONFIG.clientName,
+  lat: +(q.get('lat') || CONFIG.lat),
+  lon: +(q.get('lon') || CONFIG.lon),
+};
+let S = cleanSettings(store.get('kjokken-settings'));
+const saveSettings = () => store.set('kjokken-settings', S);
+const activeBlocks = () => S.blocks.slice(0, S.layout);
+const shows = b => activeBlocks().indexOf(b) >= 0;
+const julOn = now => S.jul === 'on' || (S.jul === 'auto' && isChristmasSeason(now));
+
+// Last data (also cached on the iPad so the app opens with data when offline)
+const wx = store.get('kjokken-wx') || { data: null, t: null };
+const pr = store.get('kjokken-pr') || { hours: null, day: null, area: null, t: null };
+const dep = store.get('kjokken-dep') || { stopId: null, stopName: null, calls: null, t: null, query: null };
+if (dep.query !== cfg.stop) { dep.stopId = null; dep.stopName = null; dep.calls = null; }
+const failed = { weather: false, price: false, departures: false };
+
+/* ---------- Building the grid ---------- */
+const TITLES = { clock: '', weather: 'Vær', price: 'Strømpris', departures: 'Avganger' };
+function buildGrid() {
+  const grid = $('grid');
+  const portrait = innerHeight > innerWidth;
+  const cols = { 1: 'minmax(0,1fr)', 2: 'minmax(0,1.1fr) minmax(0,1fr)', 3: 'minmax(0,1.25fr) minmax(0,1.15fr) minmax(0,1fr)' }[S.layout];
+  grid.style.gridTemplateColumns = portrait ? '100%' : cols;
+  grid.style.gridTemplateRows = portrait ? `repeat(${S.layout}, minmax(0,1fr))` : 'minmax(0,1fr)';
+  grid.innerHTML = activeBlocks().map(b =>
+    `<section class="box b-${b}" data-block="${b}">${TITLES[b] ? `<h2>${TITLES[b]}</h2>` : ''}<div class="content"></div>${b === 'clock' ? '' : '<div class="status"></div>'}</section>`
+  ).join('');
+  $('topbar').className = S.topbar ? '' : 'off';
+  fit();
+  renderAll();
+}
+function fit() {
+  const boxes = document.querySelectorAll('.box');
+  for (let i = 0; i < boxes.length; i++) {
+    const el = boxes[i], r = el.getBoundingClientRect();
+    const f = fitBlock(el.getAttribute('data-block'), r.width, r.height);
+    el.style.fontSize = f.u.toFixed(2) + 'px';
+    el.classList.toggle('wide', f.wide);
+  }
+}
+function each(block, fn) {
+  const els = document.querySelectorAll('.b-' + block);
+  for (let i = 0; i < els.length; i++) fn(els[i].querySelector('.content'), els[i]);
+}
+function setStatus(block, t) {
+  each(block, (c, box) => {
+    const st = box.querySelector('.status'); if (!st) return;
+    const bad = failed[block];
+    st.textContent = t ? (bad ? '⚠ Sist oppdatert ' : 'Oppdatert ') + hhmm(new Date(t)) : (bad ? '⚠ Kunne ikke hente data' : '');
+    st.className = 'status' + (bad ? ' warn' : '');
+  });
+}
+function renderAll() { renderClock(); renderWeather(); renderPrice(); renderDepartures(); }
+
+/* ---------- Clock ---------- */
+function renderClock() {
+  const now = new Date();
+  const time = hhmm(now);
+  const date = now.toLocaleDateString('nb-NO', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+  const xm = christmasText(now);
+  $('clock').textContent = time; $('date').textContent = date; $('xmas').textContent = xm;
+  each('clock', c => {
+    if (!c.firstChild) c.innerHTML = '<div class="c-time"></div><div class="c-date"></div><div class="c-xmas"></div>';
+    c.children[0].textContent = time; c.children[1].textContent = date; c.children[2].textContent = xm;
+  });
+}
+
+/* ---------- Weather (MET) ---------- */
+let wxTimer = null;
+async function loadWeather() {
+  clearTimeout(wxTimer);
+  let next = 30 * 60e3;
+  try {
+    const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${cfg.lat.toFixed(4)}&lon=${cfg.lon.toFixed(4)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    wx.data = await res.json(); wx.t = Date.now(); failed.weather = false;
+    store.set('kjokken-wx', wx);
+    const exp = Date.parse(res.headers.get('Expires') || '');   // respect MET's caching rules
+    if (!isNaN(exp)) next = Math.min(60 * 60e3, Math.max(10 * 60e3, exp - Date.now() + 30e3));
+  } catch (e) { failed.weather = true; next = 5 * 60e3; }
+  renderWeather();
+  wxTimer = setTimeout(loadWeather, next);
+}
+function renderWeather() {
+  const w = wx.data && parseWeather(wx.data, new Date());
+  const tm = wx.data && tomorrowTemps(wx.data, new Date());
+  each('weather', c => {
+    if (!w) { c.innerHTML = `<div class="msg">${failed.weather ? 'Ingen værdata' : 'Laster vær …'}</div>`; return; }
+    const n = w.now;
+    let html = `<div class="wx-left"><div class="wx-now"><div class="wx-icon">${symbolEmoji(n.symbol)}</div>
+      <div class="wx-temp">${Math.round(n.temp)}°</div></div>
+      <div class="wx-sub">Vind ${fmt1(n.wind)} m/s${n.precip != null ? ` · ${fmt1(n.precip)} mm neste time` : ''}</div></div>
+      <div class="wx-hours">`;
+    w.next.forEach(h => {
+      const p = h.precip || 0;
+      html += `<div class="t">${pad(osloParts(h.time).h)}</div><div class="i">${symbolEmoji(h.symbol)}</div>
+        <div class="tp">${Math.round(h.temp)}°</div><div class="p${p ? '' : ' zero'}">${fmt1(p)} mm</div>`;
+    });
+    html += '</div>';
+    if (tm) html += `<div class="wx-tom"><span class="lbl">I morgen</span><span class="lo">${Math.round(tm.min)}°</span><span class="lbl">til</span><span class="hi">${Math.round(tm.max)}°</span></div>`;
+    c.innerHTML = html;
+  });
+  setStatus('weather', wx.t);
+}
+
+/* ---------- Power price ---------- */
+async function loadPrice() {
+  const now = new Date();
+  try {
+    const res = await fetch(priceUrl(now, S.area));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (!Array.isArray(data) || !data.length) throw new Error('empty');
+    pr.hours = toHourly(data); pr.day = osloDateKey(now); pr.area = S.area; pr.t = Date.now(); failed.price = false;
+    store.set('kjokken-pr', pr);
+  } catch (e) { failed.price = true; }
+  renderPrice();
+}
+function renderPrice() {
+  const now = new Date();
+  const ok = pr.hours && pr.day === osloDateKey(now) && pr.area === S.area;
+  each('price', (c, box) => {
+    const h2 = box.querySelector('h2'); if (h2) h2.textContent = 'Strømpris ' + S.area;
+    if (!ok) { c.innerHTML = `<div class="msg">${failed.price ? 'Fant ikke dagens priser' : 'Laster strømpris …'}</div>`; return; }
+    const hours = pr.hours, ci = currentIdx(hours, now), cheap = cheapestIdx(hours, 3);
+    const vals = hours.map(h => h.ore), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const cheapList = Array.from(cheap).sort((a, b) => a - b).map(i => hours[i].hour).join(', ');
+    const isCheap = ci >= 0 && cheap.has(ci);
+    c.innerHTML = `<div class="pr-now"><div class="pr-big"${isCheap ? ' style="color:var(--green)"' : ''}>${ci >= 0 ? Math.round(hours[ci].ore) : '–'}<span class="unit">øre/kWh</span></div>
+      <div class="pr-sub">Snitt ${Math.round(avg)} · Billigst kl. <b>${cheapList}</b></div></div><div class="pr-chart"></div>`;
+    // Bar chart drawn at the chart's real pixel size, so labels stay crisp.
+    const chart = c.querySelector('.pr-chart'), r = chart.getBoundingClientRect();
+    const W = Math.max(50, r.width), H = Math.max(40, r.height), fs = parseFloat(box.style.fontSize || '5') * 2.4;
+    const B = fs + 6, lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max(0.01, Math.max.apply(null, vals));
+    const y = v => 2 + (hi - v) / (hi - lo) * (H - 2 - B);
+    const slot = W / hours.length, bw = slot * 0.74;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+    hours.forEach((h, i) => {
+      const x = i * slot + (slot - bw) / 2, y0 = y(Math.max(0, h.ore)), y1 = y(Math.min(0, h.ore));
+      const fill = cheap.has(i) ? 'var(--green)' : i === ci ? 'var(--text)' : 'var(--bar)';
+      s += `<rect x="${x.toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, y1 - y0).toFixed(1)}" rx="${Math.min(3, bw / 4).toFixed(1)}" fill="${fill}"/>`;
+      if (i % 3 === 0) s += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="${fs.toFixed(1)}">${h.hour}</text>`;
+    });
+    chart.innerHTML = s + '</svg>';
+  });
+  setStatus('price', ok ? pr.t : null);
+}
+
+/* ---------- Departures (Entur) ---------- */
+const ENTUR_GQL = 'https://api.entur.io/journey-planner/v3/graphql';
+const DEP_QUERY = `query($id: String!, $n: Int!) {
+  stopPlace(id: $id) {
+    name
+    estimatedCalls(numberOfDepartures: $n, timeRange: 86400) {
+      realtime cancellation aimedDepartureTime expectedDepartureTime
+      destinationDisplay { frontText }
+      quay { publicCode }
+      serviceJourney { line { publicCode transportMode } }
+    }
+  }
+}`;
+async function resolveStop() {
+  if (/^NSR:StopPlace:\d+$/.test(cfg.stop)) { dep.stopId = cfg.stop; return; }
+  const url = `https://api.entur.io/geocoder/v1/autocomplete?text=${encodeURIComponent(cfg.stop)}&layers=venue&size=20`
+    + `&focus.point.lat=${cfg.lat}&focus.point.lon=${cfg.lon}`;
+  const res = await fetch(url, { headers: { 'ET-Client-Name': cfg.client } });
+  if (!res.ok) throw new Error('Geocoder HTTP ' + res.status);
+  const hit = pickStop(await res.json(), cfg.stop);
+  if (!hit) throw new Error('Fant ikke holdeplassen «' + cfg.stop + '»');
+  dep.stopId = hit.id; dep.stopName = hit.name;
+}
+let depError = '';
+async function loadDepartures() {
+  if (!shows('departures')) return;
+  try {
+    if (!dep.stopId) await resolveStop();
+    const res = await fetch(ENTUR_GQL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'ET-Client-Name': cfg.client },
+      body: JSON.stringify({ query: DEP_QUERY, variables: { id: dep.stopId, n: 14 } }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    if (j.errors || !j.data || !j.data.stopPlace) throw new Error('Ugyldig svar fra Entur');
+    dep.stopName = j.data.stopPlace.name; dep.calls = j.data.stopPlace.estimatedCalls;
+    dep.t = Date.now(); dep.query = cfg.stop; failed.departures = false; depError = '';
+    store.set('kjokken-dep', dep);
+  } catch (e) { failed.departures = true; depError = e.message; }
+  renderDepartures();
+}
+function renderDepartures() {
+  const now = new Date();
+  each('departures', (c, box) => {
+    box.querySelector('h2').textContent = dep.stopName ? 'Avganger · ' + dep.stopName : 'Avganger';
+    if (!dep.calls) { c.innerHTML = `<div class="msg">${esc(failed.departures ? depError || 'Ingen avganger' : 'Laster avganger …')}</div>`; return; }
+    const max = box.classList.contains('wide') ? 10 : 7;
+    const list = dep.calls.filter(x => new Date(x.expectedDepartureTime) > now - 30e3).slice(0, max);
+    if (!list.length) { c.innerHTML = '<div class="msg">Ingen avganger</div>'; return; }
+    c.innerHTML = '<div class="deps">' + list.map(x => {
+      const line = x.serviceJourney.line, mode = (line.transportMode || 'bus').toLowerCase();
+      const exp = new Date(x.expectedDepartureTime), aim = new Date(x.aimedDepartureTime);
+      const late = (exp - aim) / 60e3, w = whenText(exp, now);
+      const note = !x.cancellation && late >= 2 ? `<small>Forsinket · rute ${hhmm(aim)}</small>` : '';
+      const when = x.cancellation ? '<div class="when cancel">Innstilt</div>'
+        : `<div class="when${w.soon ? ' soon' : ''}">${x.realtime ? '<span class="rt"></span>' : ''}${w.text}</div>`;
+      return `<div class="dep"><div class="line ${esc(mode)}">${esc(line.publicCode || '')}</div>
+        <div class="dest">${esc(x.destinationDisplay.frontText)}${note}</div>${when}</div>`;
+    }).join('') + '</div>';
+  });
+  setStatus('departures', dep.calls ? dep.t : null);
+}
+
+/* ---------- Christmas decorations ---------- */
+(function buildLights() {
+  const colors = ['#ff4d5a', '#ffd166', '#3fd07a', '#6fb3ff', '#ff9f43'];
+  let html = '';
+  for (let i = 0; i < 28; i++) html += `<i style="--c:${colors[i % colors.length]};--d:${(-(i * 0.37) % 2.6).toFixed(2)}s"></i>`;
+  $('lights').innerHTML = html;
+})();
+const snow = { flakes: [], raf: 0, last: 0, running: false };
+function sizeSnow() { const cv = $('snow'); cv.width = innerWidth; cv.height = innerHeight; }
+function startSnow() {
+  if (snow.running) return; snow.running = true;
+  const cv = $('snow'), ctx = cv.getContext('2d');
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  sizeSnow();
+  snow.flakes = [];
+  for (let i = 0; i < (reduce ? 40 : 70); i++) snow.flakes.push({
+    x: Math.random() * cv.width, y: Math.random() * cv.height, r: 0.8 + Math.random() * 2.4,
+    v: 0.25 + Math.random() * 0.7, drift: Math.random() * 6.28, a: 0.25 + Math.random() * 0.5 });
+  const draw = t => {
+    if (!snow.running) return;
+    snow.raf = requestAnimationFrame(draw);
+    if (t - snow.last < 40) return;             // ~25 fps, saves battery
+    snow.last = t;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    snow.flakes.forEach(f => {
+      if (!reduce) { f.y += f.v; f.drift += 0.01; f.x += Math.sin(f.drift) * 0.3; }
+      if (f.y > cv.height + 4) { f.y = -4; f.x = Math.random() * cv.width; }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832);
+      ctx.fillStyle = `rgba(255,255,255,${f.a})`; ctx.fill();
+    });
+  };
+  snow.raf = requestAnimationFrame(draw);
+}
+function stopSnow() { snow.running = false; cancelAnimationFrame(snow.raf); const cv = $('snow'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+
+/* ---------- Theme & night dimming (checked every second) ---------- */
+let wakeUntil = 0;
+function applyTheme(now) {
+  const jul = julOn(now);
+  if (document.body.classList.contains('jul') !== jul) { document.body.classList.toggle('jul', jul); fit(); renderAll(); }
+  const night = S.dim && inNight(osloParts(now).h, S.dimFrom, S.dimTo) && Date.now() > wakeUntil
+                && !document.body.classList.contains('setup');
+  $('dim').classList.toggle('on', night);
+  const wantSnow = jul && !night;
+  if (wantSnow && !snow.running) startSnow(); else if (!wantSnow && snow.running) stopSnow();
+}
+
+/* ---------- Settings panel ---------- */
+function segment(el, options, current, onPick) {
+  el.innerHTML = options.map(o => `<button data-v="${esc(o[0])}" class="${String(o[0]) === String(current) ? 'on' : ''}">${o[1]}</button>`).join('');
+  el.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    onPick(b.getAttribute('data-v')); saveSettings(); renderSettings();
+  };
+}
+const layIcon = n => `<span class="lay">${'<i></i>'.repeat(n)}</span>`;
+const BLOCK_NAMES = { clock: 'Klokke', weather: 'Vær', price: 'Strøm', departures: 'Avganger' };
+function renderSettings() {
+  segment($('setLayout'), [[1, layIcon(1) + 'Én boks'], [2, layIcon(2) + '2 kolonner'], [3, layIcon(3) + '3 kolonner']],
+    S.layout, v => { S.layout = +v; buildGrid(); loadDepartures(); });
+  segment($('setTopbar'), [['1', 'Vis'], ['0', 'Skjul']], S.topbar ? '1' : '0',
+    v => { S.topbar = v === '1'; buildGrid(); });
+  let boxes = '';
+  for (let i = 0; i < S.layout; i++) boxes += `<h3>${S.layout === 1 ? 'Innhold' : 'Boks ' + (i + 1)}</h3><div class="seg" data-box="${i}"></div>`;
+  $('setBoxes').innerHTML = boxes;
+  const segs = $('setBoxes').querySelectorAll('.seg');
+  for (let i = 0; i < segs.length; i++) {
+    segment(segs[i], BLOCKS.map(b => [b, BLOCK_NAMES[b]]), S.blocks[i],
+      v => { S.blocks[i] = v; buildGrid(); loadDepartures(); });
+  }
+  segment($('setJul'), [['auto', 'Automatisk'], ['on', 'På'], ['off', 'Av']], S.jul,
+    v => { S.jul = v; applyTheme(new Date()); });
+  segment($('setDim'), [['1', 'På'], ['0', 'Av']], S.dim ? '1' : '0', v => { S.dim = v === '1'; });
+  $('setDimHours').style.display = S.dim ? '' : 'none';
+  segment($('setArea'), ['NO1', 'NO2', 'NO3', 'NO4', 'NO5'].map(a => [a, a]), S.area,
+    v => { if (v !== S.area) { S.area = v; renderPrice(); loadPrice(); } });
+}
+(function hourSelects() {
+  let opts = '';
+  for (let h = 0; h < 24; h++) opts += `<option value="${h}">kl. ${pad(h)}</option>`;
+  $('dimFrom').innerHTML = opts; $('dimTo').innerHTML = opts;
+  $('dimFrom').onchange = e => { S.dimFrom = +e.target.value; saveSettings(); };
+  $('dimTo').onchange = e => { S.dimTo = +e.target.value; saveSettings(); };
+})();
+function openSettings() {
+  $('dimFrom').value = S.dimFrom; $('dimTo').value = S.dimTo;
+  renderSettings(); document.body.classList.add('setup');
+  setTimeout(() => { fit(); renderAll(); }, 50);
+}
+function closeSettings() {
+  document.body.classList.remove('setup');
+  setTimeout(() => { fit(); renderAll(); }, 50);
+}
+$('gear').onclick = openSettings;
+$('btnDone').onclick = closeSettings;
+$('btnReset').onclick = () => {
+  S = cleanSettings(null); saveSettings(); renderSettings(); buildGrid();
+  applyTheme(new Date()); loadPrice(); loadDepartures();
+};
+
+// Long press (0.7 s) anywhere on the dashboard opens the settings.
+// Also: any tap while the screen is dimmed brightens it for 1 minute.
+(function longPress() {
+  let timer = null;
+  const start = () => {
+    if (document.body.classList.contains('setup')) return;
+    if ($('dim').classList.contains('on')) { wakeUntil = Date.now() + 60e3; applyTheme(new Date()); }
+    clearTimeout(timer); timer = setTimeout(openSettings, 700);
+  };
+  const cancel = () => clearTimeout(timer);
+  const app = $('app');
+  app.addEventListener('touchstart', start, { passive: true });
+  app.addEventListener('touchend', cancel); app.addEventListener('touchmove', cancel); app.addEventListener('touchcancel', cancel);
+  app.addEventListener('mousedown', start); app.addEventListener('mouseup', cancel); app.addEventListener('mouseleave', cancel);
+  app.addEventListener('contextmenu', e => e.preventDefault());
+})();
+
+/* ---------- Keep the screen on (where the browser allows it) ---------- */
+let wakeLock = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wakeLock) {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { keepAwake(); loadDepartures(); renderAll(); }
+});
+document.addEventListener('click', keepAwake);
+
+/* ---------- Resize / rotate ---------- */
+let rsz = null;
+window.addEventListener('resize', () => {
+  clearTimeout(rsz);
+  rsz = setTimeout(() => { if (snow.running) sizeSnow(); buildGrid(); }, 150);
+});
+
+/* ---------- Scheduling ---------- */
+let lastHourKey = '', lastSec = -1;
+function everySecond() {
+  const now = new Date(), p = osloParts(now);
+  if (p.s === lastSec) return; lastSec = p.s;
+  renderClock();
+  applyTheme(now);
+  const hourKey = `${osloDateKey(now)}T${p.h}`;
+  if (hourKey !== lastHourKey) {
+    const first = !lastHourKey; lastHourKey = hourKey;
+    if (!first) { loadPrice(); renderWeather(); }
+  }
+  if (p.s % 15 === 0) renderDepartures();
+  if (p.h === 3 && p.min === 30 && p.s === 0) location.reload();   // daily fresh start (also picks up new versions)
+}
+
+/* ---------- Offline support ---------- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+/* ---------- Start ---------- */
+applyTheme(new Date());
+buildGrid();
+loadWeather();
+loadPrice();
+loadDepartures();
+keepAwake();
+setInterval(everySecond, 250);
+setInterval(loadDepartures, 30e3);
+</script>
+</body>
+</html>
