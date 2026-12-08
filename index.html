@@ -37,7 +37,7 @@
          font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
          font-variant-numeric: tabular-nums;
          -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
-         -webkit-tap-highlight-color: transparent; }
+         -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
 
   #app { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
          display: flex; flex-direction: column; padding: 1.6vh 1.6vw; }
@@ -45,8 +45,6 @@
   /* Top bar (clock strip) */
   #topbar { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.2vh; }
   #topbar.off { display: none; }
-  /* Own compositing layer, so the snow/lights animations don't make Safari repaint the text. */
-  #topbar, .box { -webkit-transform: translateZ(0); transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
   #clock { font-size: 11vh; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
   #date { font-size: 3.6vh; color: var(--muted); text-transform: capitalize; }
   #xmas { display: none; font-size: 3.6vh; color: var(--gold); white-space: nowrap; }
@@ -151,9 +149,10 @@
               border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
               background: var(--c); box-shadow: 0 0 1.2vh .2vh var(--c);
               -webkit-animation: twinkle 2.6s ease-in-out infinite; animation: twinkle 2.6s ease-in-out infinite;
-              -webkit-animation-delay: var(--d); animation-delay: var(--d); }
-  @-webkit-keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; box-shadow: none; } }
-  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; box-shadow: none; } }
+              -webkit-animation-delay: var(--d); animation-delay: var(--d); will-change: opacity; }
+  /* Only opacity is animated: the GPU handles that without repainting the page (old iPads flicker otherwise). */
+  @-webkit-keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
   #snow { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
   body.jul #snow { display: block; }
   #app { z-index: 1; }
@@ -457,6 +456,7 @@ function buildGrid() {
     `<section class="box b-${b}" data-block="${b}">${TITLES[b] ? `<h2>${TITLES[b]}</h2>` : ''}<div class="content"></div>${b === 'clock' ? '' : '<div class="status"></div>'}</section>`
   ).join('');
   $('topbar').className = S.topbar ? '' : 'off';
+  if (snow.running) sizeSnow();
   fit();
   renderAll();
 }
@@ -653,7 +653,11 @@ function renderDepartures() {
   $('lights').innerHTML = html;
 })();
 const snow = { flakes: [], raf: 0, last: 0, running: false };
-function sizeSnow() { const cv = $('snow'); cv.width = innerWidth; cv.height = innerHeight; }
+let snowTop = 0;   // flakes are only drawn below this y (the bottom of the clock strip)
+function sizeSnow() {
+  const cv = $('snow'); cv.width = innerWidth; cv.height = innerHeight;
+  const tb = $('topbar'); snowTop = S.topbar ? tb.getBoundingClientRect().bottom : 0;
+}
 function startSnow() {
   if (snow.running) return; snow.running = true;
   const cv = $('snow'), ctx = cv.getContext('2d');
@@ -669,12 +673,13 @@ function startSnow() {
     if (t - snow.last < 40) return;             // ~25 fps, saves battery
     snow.last = t;
     ctx.clearRect(0, 0, cv.width, cv.height);
-    snow.flakes.forEach(f => {
+    for (const f of snow.flakes) {
       if (!reduce) { f.y += f.v; f.drift += 0.01; f.x += Math.sin(f.drift) * 0.3; }
       if (f.y > cv.height + 4) { f.y = -4; f.x = Math.random() * cv.width; }
+      if (f.y < snowTop) continue;               // no snow behind the clock strip (avoids flicker on old iPads)
       ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832);
       ctx.fillStyle = `rgba(255,255,255,${f.a})`; ctx.fill();
-    });
+    }
   };
   snow.raf = requestAnimationFrame(draw);
 }
