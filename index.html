@@ -45,6 +45,8 @@
   /* Top bar (clock strip) */
   #topbar { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.2vh; }
   #topbar.off { display: none; }
+  /* Own compositing layer, so the snow/lights animations don't make Safari repaint the text. */
+  #topbar, .box { -webkit-transform: translateZ(0); transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
   #clock { font-size: 11vh; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
   #date { font-size: 3.6vh; color: var(--muted); text-transform: capitalize; }
   #xmas { display: none; font-size: 3.6vh; color: var(--gold); white-space: nowrap; }
@@ -482,15 +484,18 @@ function setStatus(block, t) {
 function renderAll() { renderClock(); renderWeather(); renderPrice(); renderDepartures(); }
 
 /* ---------- Clock ---------- */
+// Only touch the page when the text actually changes. Rewriting the same text every
+// second makes Safari repaint it, which flickers on top of the animated snow.
+function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
 function renderClock() {
   const now = new Date();
   const time = hhmm(now);
   const date = now.toLocaleDateString('nb-NO', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
   const xm = christmasText(now);
-  $('clock').textContent = time; $('date').textContent = date; $('xmas').textContent = xm;
+  setText($('clock'), time); setText($('date'), date); setText($('xmas'), xm);
   each('clock', c => {
     if (!c.firstChild) c.innerHTML = '<div class="c-time"></div><div class="c-date"></div><div class="c-xmas"></div>';
-    c.children[0].textContent = time; c.children[1].textContent = date; c.children[2].textContent = xm;
+    setText(c.children[0], time); setText(c.children[1], date); setText(c.children[2], xm);
   });
 }
 
