@@ -7,13 +7,10 @@ Address once GitHub Pages is on: **https://pascal957.github.io/kjokken/**
 
 ## Put it online (GitHub Pages)
 
-1. Unzip `kjokken-app.zip` on your computer.
-2. Open https://github.com/pascal957/kjokken and click **uploading an existing file** (or **Add file → Upload files**).
-3. Open the unzipped folder, select **everything inside it** (the files plus the `icons` and `splash` folders) and drag it onto the GitHub page.
-   `index.html` must end up at the top level of the repository, not inside a subfolder.
-4. Click **Commit changes**.
-5. Go to **Settings → Pages**. Under *Build and deployment*, choose **Deploy from a branch**, branch **main**, folder **/ (root)**, then click **Save**.
-6. After 1–2 minutes the app is live at https://pascal957.github.io/kjokken/
+The files are already in this repository. To publish them:
+
+1. Go to **Settings → Pages**. Under *Build and deployment*, choose **Deploy from a branch**, branch **main**, folder **/ (root)**, then click **Save**.
+2. After 1–2 minutes the app is live at https://pascal957.github.io/kjokken/
 
 ## Install on the iPad
 
@@ -44,4 +41,4 @@ You can also set them in the address, e.g. `https://pascal957.github.io/kjokken/
 
 ## Updating
 
-Upload the changed files to the repository in the same way. When files other than `index.html` change, raise `VERSION` in `sw.js` (e.g. `kjokken-v2`) so the iPad drops its old copies.
+Commit the changed files to this repository (Claude can do it for you); GitHub Pages republishes automatically. When files other than `index.html` change, raise `VERSION` in `sw.js` (e.g. `kjokken-v2`) so the iPad drops its old copies.
