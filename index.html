@@ -175,6 +175,19 @@
   body.jul .box > h2 { text-align: center; }
   body.jul .wx-now { -webkit-justify-content: center; justify-content: center; }
   body.jul .wx-sub, body.jul .pr-now { text-align: center; }
+  /* Painted weather pictures (weatherIcon()). Burgundy card colours here, beige card below. */
+  body.jul { --ic-cloud: #f5ecd9; --ic-edge: #ecc777; --ic-sun: #ecc777; --ic-ray: #ecc777; --ic-rain: #9fc6dc; --ic-snow: #ffffff; }
+  body.jul .box:nth-child(even) { --ic-cloud: #ffffff; --ic-edge: #6e1424; --ic-sun: #e0a83a; --ic-ray: #a8650f; --ic-rain: #2a6488; --ic-snow: #2a6488; }
+  .wi { display: block; width: 1em; height: 1em; overflow: visible; }
+  .wx-hours .i .wi { display: inline-block; vertical-align: middle; width: 1.25em; height: 1.25em; }
+  .wi-co circle, .wi-co rect { fill: var(--ic-edge); stroke: var(--ic-edge); stroke-width: 7; }
+  .wi-c circle, .wi-c rect { fill: var(--ic-cloud); }
+  .wi-s { fill: var(--ic-sun); stroke: var(--ic-edge); stroke-width: 2.5; }
+  .wi-r { stroke: var(--ic-ray); stroke-width: 5; stroke-linecap: round; fill: none; }
+  .wi-rn { stroke: var(--ic-rain); stroke-width: 5; stroke-linecap: round; fill: none; }
+  .wi-sn { stroke: var(--ic-snow); stroke-width: 3; stroke-linecap: round; fill: none; }
+  .wi-f { stroke: var(--muted); stroke-width: 5; stroke-linecap: round; fill: none; }
+  .wi-b { fill: var(--ic-sun); stroke: var(--ic-edge); stroke-width: 2; stroke-linejoin: round; }
   body.jul .box { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: .6vh;
     box-shadow: inset 0 0 0 5px var(--panel), inset 0 0 0 6px var(--line); }
   body.jul .box > h2 { color: var(--gold); font-family: var(--serif); font-weight: 400; letter-spacing: .14em; }
@@ -572,6 +585,45 @@ function garlandSvg(w, h) {
   }
   return s + '</svg>';
 }
+
+// Painted weather picture for the Christmas look (MET symbol code -> SVG string).
+// Apple's weather emoji are pale grey clouds, which vanish on the burgundy and beige cards,
+// so the Christmas look draws its own. Colours come from CSS classes (.wi-*) so each card
+// (burgundy or beige) can colour them.
+function weatherIcon(code) {
+  const c = code || '', night = c.indexOf('_night') >= 0 || c.indexOf('_polartwilight') >= 0;
+  const has = s => c.indexOf(s) >= 0, starts = s => c.indexOf(s) === 0;
+  const sun = (x, y, r) => {
+    if (night) return `<path class="wi-s" d="M${x + r * 0.35} ${y - r * 0.94}A${r} ${r} 0 1 0 ${x + r * 0.97} ${y + r * 0.25}A${r * 0.8} ${r * 0.8} 0 0 1 ${x + r * 0.35} ${y - r * 0.94}Z"/>`;
+    let rays = '';
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, cs = Math.cos(a), sn = Math.sin(a);
+      rays += `M${(x + cs * r * 1.3).toFixed(1)} ${(y + sn * r * 1.3).toFixed(1)}L${(x + cs * r * 1.75).toFixed(1)} ${(y + sn * r * 1.75).toFixed(1)}`;
+    }
+    return `<path class="wi-r" d="${rays}"/><circle class="wi-s" cx="${x}" cy="${y}" r="${r}"/>`;
+  };
+  // A cloud is three circles and a box; drawn twice (thick outline first, fill on top) so
+  // the outline goes round the whole shape.
+  const cloud = t => {
+    const shapes = '<circle cx="30" cy="58" r="16"/><circle cx="52" cy="46" r="21"/><circle cx="71" cy="57" r="17"/><rect x="30" y="50" width="41" height="24"/>';
+    return `<g transform="${t}"><g class="wi-co">${shapes}</g><g class="wi-c">${shapes}</g></g>`;
+  };
+  const drops = `<path class="wi-rn" d="M38 82L34 92M52 82L48 92M66 82L62 92"/>`;
+  const flakes = [[36, 86], [52, 90], [68, 86]].map(p =>
+    `<path class="wi-sn" d="M${p[0] - 5} ${p[1]}H${p[0] + 5}M${p[0] - 2.5} ${p[1] - 4.3}L${p[0] + 2.5} ${p[1] + 4.3}M${p[0] + 2.5} ${p[1] - 4.3}L${p[0] - 2.5} ${p[1] + 4.3}"/>`).join('');
+  let s;
+  if (has('thunder')) s = cloud('translate(0,-12)') + '<path class="wi-b" d="M54 66L42 84H51L45 98L62 78H53L58 66Z"/>';
+  else if (has('snow') || has('sleet')) s = cloud('translate(0,-12)') + flakes;
+  else if (has('rainshowers')) s = sun(30, 28, 13) + cloud('translate(6,-8)') + drops;
+  else if (has('rain')) s = cloud('translate(0,-12)') + drops;
+  else if (starts('fog')) s = cloud('translate(0,-16)') + '<path class="wi-f" d="M18 74H82M26 86H74"/>';
+  else if (starts('cloudy')) s = cloud('translate(0,-4)');
+  else if (starts('partlycloudy')) s = sun(30, 30, 15) + cloud('translate(10,8)');
+  else if (starts('fair')) s = sun(42, 40, 17) + cloud('translate(30,32) scale(.62)');
+  else if (starts('clearsky')) s = sun(50, 50, 21);
+  else return '·';
+  return `<svg class="wi" viewBox="0 0 100 100" aria-hidden="true">${s}</svg>`;
+}
 // ---- LOGIC END ----
 
 /* ---------- Helpers & state ---------- */
@@ -676,19 +728,21 @@ async function loadWeather() {
   renderWeather();
   wxTimer = setTimeout(loadWeather, next);
 }
+// Christmas look: our own painted pictures; normal look: the emoji as before.
+const wxIcon = code => document.body.classList.contains('jul') ? weatherIcon(code) : symbolEmoji(code);
 function renderWeather() {
   const w = wx.data && parseWeather(wx.data, new Date());
   const tm = wx.data && tomorrowTemps(wx.data, new Date());
   each('weather', c => {
     if (!w) { c.innerHTML = `<div class="msg">${failed.weather ? 'Ingen værdata' : 'Laster vær …'}</div>`; return; }
     const n = w.now;
-    let html = `<div class="wx-left"><div class="wx-now"><div class="wx-icon">${symbolEmoji(n.symbol)}</div>
+    let html = `<div class="wx-left"><div class="wx-now"><div class="wx-icon">${wxIcon(n.symbol)}</div>
       <div class="wx-temp">${Math.round(n.temp)}°</div></div>
       <div class="wx-sub">Vind ${fmt1(n.wind)} m/s${n.precip != null ? ` · ${fmt1(n.precip)} mm neste time` : ''}</div></div>
       <div class="wx-hours">`;
     w.next.forEach(h => {
       const p = h.precip || 0;
-      html += `<div class="t">${pad(osloParts(h.time).h)}</div><div class="i">${symbolEmoji(h.symbol)}</div>
+      html += `<div class="t">${pad(osloParts(h.time).h)}</div><div class="i">${wxIcon(h.symbol)}</div>
         <div class="tp">${Math.round(h.temp)}°</div><div class="p${p ? '' : ' zero'}">${fmt1(p)} mm</div>`;
     });
     html += '</div>';

@@ -28,7 +28,8 @@ The files are already in this repository. To publish them:
   - **Oppdeling** (layout): one box, 2 columns or 3 columns
   - **Klokkestripe** (clock strip): show or hide the clock along the top
   - **Boks 1–3** (box 1–3): Klokke (clock), Vær (weather), Strøm (power price) or Avganger (departures) in each box
-  - **Julepynt** (Christmas decorations): automatic (1 Dec – 6 Jan), on or off
+  - **Julepynt** (Christmas decorations): automatic (1 Dec – 6 Jan), on or off. Gives a vintage Christmas-card look
+    (fir garland, burgundy and beige cards, serif type, painted weather pictures instead of emoji).
   - **Nattdemping** (night dimming): a darker screen between the hours you choose. A tap brightens it for a minute.
   - **Prisområde** (price area): NO1–NO5
 - The choices are saved on the iPad.
