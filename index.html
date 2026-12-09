@@ -141,31 +141,64 @@
   .when .rt { display: inline-block; width: .18em; height: .18em; border-radius: 50%;
               background: var(--green); vertical-align: middle; margin-right: .15em; opacity: .8; }
 
-  /* ---------- Christmas theme ---------- */
+  /* ---------- Christmas theme: vintage Christmas cards ----------
+     Flat panels in deep burgundy, dark forest green and warm beige; tall elegant serif
+     capitals; thin double frames; striped background. No glow or gradients.
+     Only used while body.jul is set, so the normal look is untouched.
+     Each box sets its own colours (burgundy or beige card), and everything inside follows. */
   body.jul {
-    --bg: #0a1410; --panel: rgba(18, 34, 27, .82); --line: #2c4a3b;
-    --gold: #e8c26a; --holly: #c8323c;
-    background: radial-gradient(ellipse at 50% -10%, #173326 0%, #0a1410 55%, #07100c 100%) fixed;
+    --burgundy: #420913; --forest: #1a2f22; --beige: #efe4cd;
+    --bg: var(--forest); --panel: var(--burgundy); --line: rgba(239, 228, 205, .35);
+    --text: #f5ecd9; --muted: #dccbb0; --dim: #b9a68a;
+    --green: #a9d88c; --amber: #ecc777; --red: #ffb4a8; --bar: #9a4a56; --accent: #e3d3b4;
+    --gold: #ecc777; --holly: #ecc777;
+    --badge-bg: var(--beige); --badge-fg: var(--burgundy); --badge2-bg: var(--forest); --badge2-fg: var(--beige);
+    --serif: Didot, "Bodoni 72", "Bodoni MT", "Didot LT STD", Baskerville, Georgia, serif;
+    /* Thin vertical stripes, like the striped card backs. */
+    background: var(--forest) repeating-linear-gradient(90deg, #1a2f22 0, #1a2f22 2.2vw, #1e3627 2.2vw, #1e3627 4.4vw);
   }
-  body.jul #app { padding-top: 3.4vh; }
-  body.jul .box { border-color: rgba(232, 194, 106, .28);
-    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .14), 0 0 3vh rgba(0, 0, 0, .35); }
-  body.jul .box > h2 { color: var(--gold); }
-  body.jul .box > h2:before { content: "✦"; color: var(--holly); margin-right: .5em; }
-  body.jul .wx-tom { border-top-color: rgba(232, 194, 106, .25); }
-  body.jul #clock, body.jul .c-time { text-shadow: 0 0 .2em rgba(232, 194, 106, .25); }
-  #lights { display: none; position: fixed; top: 0; left: 0; right: 0; height: 3vh; z-index: 2;
-            pointer-events: none; justify-content: space-around; align-items: flex-start; }
-  body.jul #lights { display: flex; }
-  #lights:before { content: ""; position: absolute; left: 0; right: 0; top: .5vh; height: 1px; background: rgba(255,255,255,.15); }
-  #lights i { position: relative; width: 1.1vh; height: 1.6vh; margin-top: .5vh;
-              border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
-              background: var(--c); box-shadow: 0 0 1.2vh .2vh var(--c);
-              -webkit-animation: twinkle 2.6s ease-in-out infinite; animation: twinkle 2.6s ease-in-out infinite;
-              -webkit-animation-delay: var(--d); animation-delay: var(--d); will-change: opacity; }
-  /* Only opacity is animated: the GPU handles that without repainting the page (old iPads flicker otherwise). */
-  @-webkit-keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  body.jul .box:nth-child(even) {   /* every second box is a beige card with burgundy ink */
+    --panel: var(--beige); --line: rgba(66, 9, 19, .3);
+    --text: #3d0912; --muted: #6a3a36; --dim: #6f5646;
+    --green: #2c6b3c; --amber: #8a5a12; --red: #a3122a; --bar: #b79f78; --accent: #1f4a30;
+    --gold: #6e1424; --holly: #6e1424;
+    --badge-bg: var(--burgundy); --badge-fg: var(--beige); --badge2-bg: var(--forest); --badge2-fg: var(--beige);
+  }
+  body.jul #app { padding-top: 12.6vh; }
+  body.jul #topbar { margin-bottom: 3vh; }
+  /* All boxes the same width for symmetry (landscape; portrait rows are already equal). */
+  @media (orientation: landscape) {
+    body.jul #grid.n2 { grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; }
+    body.jul #grid.n3 { grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) !important; }
+  }
+  /* Box titles, the current weather and the current price sit centred. */
+  body.jul .box > h2 { text-align: center; }
+  body.jul .wx-now { -webkit-justify-content: center; justify-content: center; }
+  body.jul .wx-sub, body.jul .pr-now { text-align: center; }
+  body.jul .box { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: .6vh;
+    box-shadow: inset 0 0 0 5px var(--panel), inset 0 0 0 6px var(--line); }
+  body.jul .box > h2 { color: var(--gold); font-family: var(--serif); font-weight: 400; letter-spacing: .14em; }
+  body.jul .box > h2:before { content: "\2726"; color: var(--holly); margin-right: .55em; }
+  body.jul #clock, body.jul .c-time, body.jul .wx-temp, body.jul .pr-big, body.jul .when, body.jul #date,
+  body.jul .c-date, body.jul .dep-stop {
+    font-family: var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+  body.jul #clock, body.jul .c-time, body.jul .wx-temp, body.jul .pr-big { font-weight: 400; letter-spacing: 0; }
+  body.jul #xmas, body.jul .c-xmas { font-family: var(--serif); }
+  body.jul .dep-stop { color: var(--gold); letter-spacing: .14em; border-bottom-color: var(--line); }
+  body.jul .wx-tom { border-top-color: var(--line); }
+  body.jul .line { background: var(--badge-bg); color: var(--badge-fg); }
+  body.jul .line.metro, body.jul .line.tram, body.jul .line.rail, body.jul .line.water { background: var(--badge2-bg); color: var(--badge2-fg); }
+  body.jul .actions .primary { color: var(--forest); }
+  /* Top bar: countdown left, the clock in the middle, the day and date right. */
+  body.jul #topbar { align-items: center; }
+  body.jul #xmas { -webkit-box-ordinal-group: 1; order: 1; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; overflow: hidden; font-size: 3.8vh; color: var(--text); }
+  body.jul #clock { -webkit-box-ordinal-group: 2; order: 2; color: var(--text); }
+  body.jul #date { -webkit-box-ordinal-group: 3; order: 3; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; overflow: hidden; text-align: right;
+                   font-size: 3.8vh; color: var(--text); }
+  /* The garland is a still picture (an SVG drawn once by garlandSvg()), so nothing animates on old iPads. */
+  #lights { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none; line-height: 0; }
+  body.jul #lights { display: block; }
+  #lights svg { display: block; }
   #snow { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
   body.jul #snow { display: block; }
   #app { z-index: 1; }
@@ -210,7 +243,7 @@
     #settings { top: auto; left: 0; width: auto; height: 55vh; border-left: 0; border-top: 1px solid var(--line); padding: 2.4vh 4vw 4vh; }
     body.setup #app { right: 0; bottom: 55vh; }
     #topbar { flex-wrap: wrap; }
-    body.jul #xmas { order: 3; width: 100%; margin-top: .6vh; font-size: 2.6vh; }
+    body.jul #xmas { order: 4; -webkit-flex: 1 1 100%; flex: 1 1 100%; text-align: center; margin-top: .6vh; font-size: 3.8vh; }
   }
 </style>
 </head>
@@ -369,10 +402,10 @@ function isChristmasSeason(now) {
 }
 function christmasText(now) {
   const p = osloParts(now);
-  if (p.m === 12 && p.d < 24) { const n = 24 - p.d; return `🎄 ${n} ${n === 1 ? 'dag' : 'dager'} til julaften`; }
-  if (p.m === 12 && p.d <= 26) return '🎄 God jul!';
-  if (p.m === 12 || p.d === 1) return '🎆 Godt nytt år!';
-  return '🎄 God jul';
+  if (p.m === 12 && p.d < 24) { const n = 24 - p.d; return `${n} ${n === 1 ? 'dag' : 'dager'} til julaften`; }
+  if (p.m === 12 && p.d <= 26) return 'God jul!';
+  if (p.m === 12 || p.d === 1) return 'Godt nytt år!';
+  return 'God jul';
 }
 
 function whenText(expected, now) {
@@ -476,6 +509,69 @@ function cleanSettings(s) {
   if (s.dimTo >= 0 && s.dimTo < 24) o.dimTo = s.dimTo | 0;
   if (/^NO[1-5]$/.test(s.area)) o.area = s.area;  return o;
 }
+/** A hand-painted fir garland with bows, baubles and berries, as an SVG string w×h px.
+    Always the same picture for the same size (its "randomness" is a fixed sequence). */
+function garlandSvg(w, h) {
+  w = Math.max(300, w || 0); h = Math.max(40, h || 0);   // iOS can report 0 for a moment at launch
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const f = v => v.toFixed(1);
+  const n = Math.max(3, Math.round(w / 250)), sw = w / n;
+  const top = h * 0.13, dip = h * 0.27;
+  const ropeY = (x) => { const t = ((x % sw) + sw) % sw / sw; return top + dip * 4 * t * (1 - t); };
+  // Fir needles: short strokes in three greens along the swags, painted in layers.
+  const needles = ['', '', ''];
+  for (let x = -6; x <= w + 6; x += 2.2) {
+    const y = ropeY(x);
+    for (let j = 0; j < 6; j++) {
+      const layer = j >= 4 ? 2 : (rnd() < 0.5 ? 0 : 1);
+      const a = (rnd() < 0.5 ? -1 : 1) * (0.35 + rnd() * 1.0) + Math.PI / 2 * (rnd() < 0.5 ? 1 : -1) * 0.25;
+      const len = h * (0.08 + rnd() * 0.09);
+      const dx = Math.cos(a) * len * (rnd() < 0.5 ? 1 : -1), dy = Math.sin(a) * len;
+      const yo = (rnd() - 0.5) * h * 0.08;
+      needles[layer] += `M${f(x)} ${f(y + yo)}l${f(dx)} ${f(dy)}`;
+    }
+  }
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+  s += `<g fill="none" stroke-linecap="round">`;
+  s += `<path d="${needles[0]}" stroke="#1d3a27" stroke-width="2.8"/>`;
+  s += `<path d="${needles[1]}" stroke="#2f5b3b" stroke-width="2.2"/>`;
+  s += `<path d="${needles[2]}" stroke="#5f9159" stroke-width="1.4"/>`;
+  // A thin wavy gold tinsel along each swag.
+  let tinsel = '';
+  for (let x = 0; x <= w; x += 3) tinsel += (x ? 'L' : 'M') + f(x) + ' ' + f(ropeY(x) + Math.sin(x / 9) * h * 0.025);
+  s += `<path d="${tinsel}" stroke="#d9b05a" stroke-width="1.2" stroke-dasharray="5 3" opacity=".85"/></g>`;
+  const colors = ['#7b1e2b', '#d9b05a', '#e9dcc0', '#9e2a36'];
+  for (let i = 0; i < n; i++) {
+    // Berries a quarter and three quarters along each swag.
+    [0.27, 0.73].forEach(t => {
+      const bx = i * sw + t * sw, by = ropeY(bx) + h * 0.04;
+      [[0, 0], [h * 0.06, h * 0.03], [-h * 0.05, h * 0.04]].forEach(o => {
+        s += `<circle cx="${f(bx + o[0])}" cy="${f(by + o[1])}" r="${f(h * 0.035)}" fill="#a3202f" stroke="#5c1019" stroke-width=".8"/>`
+          + `<circle cx="${f(bx + o[0] - h * 0.01)}" cy="${f(by + o[1] - h * 0.012)}" r="${f(h * 0.01)}" fill="#f2e8d5" opacity=".7"/>`;
+      });
+    });
+    // A bauble hanging from the lowest point of each swag.
+    const bx = i * sw + sw / 2, gy = top + dip + h * 0.12, r = h * 0.13, cy = gy + h * 0.1 + r;
+    const c = colors[i % colors.length], dark = c === '#e9dcc0' || c === '#d9b05a';
+    s += `<path d="M${f(bx)} ${f(gy)}V${f(cy - r)}" stroke="#d9b05a" stroke-width="1"/>`
+      + `<rect x="${f(bx - r * 0.32)}" y="${f(cy - r - h * 0.05)}" width="${f(r * 0.64)}" height="${f(h * 0.06)}" rx="1.5" fill="#b8913e" stroke="#7a5d22" stroke-width=".8"/>`
+      + `<circle cx="${f(bx)}" cy="${f(cy)}" r="${f(r)}" fill="${c}" stroke="${dark ? '#8a6a2c' : '#4a0f18'}" stroke-width="1.2"/>`
+      + `<path d="M${f(bx - r * 0.92)} ${f(cy + r * 0.1)}Q${f(bx)} ${f(cy + r * 0.45)} ${f(bx + r * 0.92)} ${f(cy + r * 0.1)}" stroke="${dark ? '#7b1e2b' : '#d9b05a'}" stroke-width="${f(r * 0.16)}" fill="none" opacity=".85"/>`
+      + `<ellipse cx="${f(bx - r * 0.35)}" cy="${f(cy - r * 0.38)}" rx="${f(r * 0.22)}" ry="${f(r * 0.14)}" fill="#fff" opacity=".45" transform="rotate(-35 ${f(bx - r * 0.35)} ${f(cy - r * 0.38)})"/>`;
+  }
+  // A burgundy bow where two swags meet.
+  for (let i = 0; i <= n; i++) {
+    const x = i * sw, y = top + h * 0.04, b = h * 0.16;
+    s += `<g stroke="#4a0f18" stroke-width="1" stroke-linejoin="round">`
+      + `<path d="M${f(x)} ${f(y)}l${f(-b * 0.5)} ${f(b * 1.6)}l${f(b * 0.35)} ${f(-b * 0.25)}l${f(b * 0.15)} ${f(b * 0.3)}Z" fill="#6a1824"/>`
+      + `<path d="M${f(x)} ${f(y)}l${f(b * 0.55)} ${f(b * 1.5)}l${f(-b * 0.3)} ${f(-b * 0.15)}l${f(-b * 0.2)} ${f(b * 0.3)}Z" fill="#6a1824"/>`
+      + `<path d="M${f(x)} ${f(y)}C${f(x - b * 1.6)} ${f(y - b * 0.9)} ${f(x - b * 1.7)} ${f(y + b * 0.8)} ${f(x)} ${f(y)}Z" fill="#8a2433"/>`
+      + `<path d="M${f(x)} ${f(y)}C${f(x + b * 1.6)} ${f(y - b * 0.9)} ${f(x + b * 1.7)} ${f(y + b * 0.8)} ${f(x)} ${f(y)}Z" fill="#8a2433"/>`
+      + `<circle cx="${f(x)}" cy="${f(y)}" r="${f(b * 0.32)}" fill="#a3303f"/></g>`;
+  }
+  return s + '</svg>';
+}
 // ---- LOGIC END ----
 
 /* ---------- Helpers & state ---------- */
@@ -514,6 +610,7 @@ function buildGrid() {
   const portrait = innerHeight > innerWidth;
   const cols = { 1: 'minmax(0,1fr)', 2: 'minmax(0,1.1fr) minmax(0,1fr)', 3: 'minmax(0,1.25fr) minmax(0,1.15fr) minmax(0,1fr)' }[S.layout];
   grid.style.gridTemplateColumns = portrait ? '100%' : cols;
+  grid.className = 'n' + S.layout;
   grid.style.gridTemplateRows = portrait ? `repeat(${S.layout}, minmax(0,1fr))` : 'minmax(0,1fr)';
   grid.innerHTML = activeBlocks().map(b =>
     `<section class="box b-${b}" data-block="${b}">${TITLES[b] ? `<h2>${TITLES[b]}</h2>` : ''}<div class="content"></div>${b === 'clock' ? '' : '<div class="status"></div>'}</section>`
@@ -712,12 +809,16 @@ function renderDepartures() {
 }
 
 /* ---------- Christmas decorations ---------- */
-(function buildLights() {
-  const colors = ['#ff4d5a', '#ffd166', '#3fd07a', '#6fb3ff', '#ff9f43'];
-  let html = '';
-  for (let i = 0; i < 28; i++) html += `<i style="--c:${colors[i % colors.length]};--d:${(-(i * 0.37) % 2.6).toFixed(2)}s"></i>`;
-  $('lights').innerHTML = html;
-})();
+// The garland is drawn for the current screen size, and again only when that size changes.
+let garlandSize = '';
+function buildGarland() {
+  const w = innerWidth, h = Math.max(52, Math.round(innerHeight * 0.115)), key = w + 'x' + h;
+  if (innerWidth < 50) return;   // not laid out yet; the resize handler draws it later
+  if (key === garlandSize) return;
+  garlandSize = key;
+  $('lights').innerHTML = garlandSvg(w, h);
+}
+buildGarland();
 const snow = { flakes: [], raf: 0, last: 0, running: false };
 let snowTop = 0;   // flakes are only drawn below this y (the bottom of the clock strip)
 function sizeSnow() {
@@ -850,7 +951,7 @@ document.addEventListener('click', keepAwake);
 let rsz = null;
 window.addEventListener('resize', () => {
   clearTimeout(rsz);
-  rsz = setTimeout(() => { if (snow.running) sizeSnow(); buildGrid(); }, 150);
+  rsz = setTimeout(() => { if (snow.running) sizeSnow(); buildGarland(); buildGrid(); }, 150);
 });
 
 /* ---------- Scheduling ---------- */
