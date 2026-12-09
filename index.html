@@ -122,6 +122,19 @@
   .line.rail { background: #e05c8c; } .line.water { background: #5b8def; }
   .dest { font-size: 4.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .dest small { display: block; font-size: .55em; color: var(--amber); }
+  /* Grouped view: one small heading per stop */
+  .deps.grouped { display: block; }
+  .dep-group { display: grid; grid-template-columns: 100%; grid-row-gap: 1.1em; margin-bottom: 2.2em; }
+  .dep-group:last-child { margin-bottom: 0; }
+  .deps.grouped .dep { font-size: .88em; }
+  .dep-stop { font-size: 2.6em; color: var(--muted); text-transform: uppercase; letter-spacing: .08em;
+              border-bottom: 1px solid rgba(255,255,255,.12); padding-bottom: .2em; }
+  .dep-none { font-size: 3.4em; color: var(--dim); }
+  .b-departures.wide .deps.grouped { display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 6em;
+    grid-template-rows: auto 1fr; grid-auto-flow: row; }
+  .b-departures.wide .dep-group:first-child { grid-row: 1 / span 2; }
+  .b-departures.wide .dep-group { margin-bottom: 0; align-content: start; }
+  .b-departures.wide .dep-group:nth-child(2) { margin-bottom: 2.2em; }
   .when { font-size: 6.6em; font-weight: 700; text-align: right; white-space: nowrap; }
   .when.soon { color: var(--green); }
   .when.cancel { color: var(--red); font-size: 4em; }
@@ -252,12 +265,18 @@
 /* =====================================================================
    FIXED SETTINGS – edit here, or override in the address, e.g.
    index.html?stop=NSR:StopPlace:12345&client=firma-app&lat=59.9&lon=10.7
-   `stop` may be an NSR:StopPlace ID or a stop name (looked up via Entur).
+   `stop` in the address shows that one stop instead of `stops` below. It may be
+   an NSR:StopPlace ID or a stop name (looked up via Entur).
    Layout, blocks, Christmas theme, night dimming and price area are chosen
    in the app itself (hold a finger on the screen, or tap ⚙︎).
    ===================================================================== */
 var CONFIG = {
-  stop: 'Kristian Auberts vei',
+  // Stops in the departure box, each as its own group, in this order.
+  // `line` and `towards` (optional) limit which departures are shown.
+  stops: [
+    { id: 'NSR:StopPlace:59520', name: 'Røa T-bane', line: '2', towards: 'Ellingsrudåsen' },
+    { id: 'NSR:StopPlace:6379', name: 'Ullerntoppen' },
+  ],
   clientName: 'hjemme-kjokkenskjerm',
   lat: 59.946,   // Røa
   lon: 10.640,
@@ -375,6 +394,50 @@ function pickStop(geo, name) {
   return { id: f.properties.id, name: f.properties.name };
 }
 
+/** One Entur question for several stops; the answers come back as s0, s1, … */
+function depQuery(n) {
+  const vars = [], parts = [];
+  for (let i = 0; i < n; i++) { vars.push(`$id${i}: String!`); parts.push(`s${i}: stopPlace(id: $id${i}) { ...stop }`); }
+  return `query(${vars.join(', ')}, $n: Int!) {
+  ${parts.join('\n  ')}
+}
+fragment stop on StopPlace {
+  name
+  estimatedCalls(numberOfDepartures: $n, timeRange: 86400) {
+    realtime cancellation aimedDepartureTime expectedDepartureTime
+    destinationDisplay { frontText }
+    quay { publicCode }
+    serviceJourney { line { publicCode transportMode } }
+  }
+}`;
+}
+
+/** Keep only the departures a stop asks for: its `line` and/or `towards` (part of the destination). */
+function filterCalls(calls, stop) {
+  const norm = s => (s || '').toLowerCase();
+  return (calls || []).filter(x => {
+    const line = x.serviceJourney && x.serviceJourney.line ? x.serviceJourney.line.publicCode : '';
+    const dest = x.destinationDisplay ? x.destinationDisplay.frontText : '';
+    return (!stop.line || line === stop.line) && (!stop.towards || norm(dest).indexOf(norm(stop.towards)) >= 0);
+  });
+}
+
+/** Departures that haven't left yet (allowing 30 s). */
+const upcoming = (calls, now) => (calls || []).filter(x => new Date(x.expectedDepartureTime) > now - 30e3);
+
+/** Grouped view: share `rows` fairly between the stops, one row each in turn.
+    A stop whose `calls` is null could not be loaded and comes back marked `failed`. */
+function groupRows(groups, now, rows) {
+  const lists = groups.map(g => upcoming(g.calls, now));
+  const take = lists.map(() => 0);
+  let left = rows, more = true;
+  while (left > 0 && more) {
+    more = false;
+    for (let i = 0; i < lists.length && left > 0; i++) if (take[i] < lists[i].length) { take[i]++; left--; more = true; }
+  }
+  return groups.map((g, i) => ({ name: g.name, calls: lists[i].slice(0, take[i]), failed: !g.calls }));
+}
+
 /** Is `hour` inside the night window [from, to) — the window may wrap midnight. */
 function inNight(hour, from, to) {
   if (from === to) return false;
@@ -411,8 +474,7 @@ function cleanSettings(s) {
   if (typeof s.dim === 'boolean') o.dim = s.dim;
   if (s.dimFrom >= 0 && s.dimFrom < 24) o.dimFrom = s.dimFrom | 0;
   if (s.dimTo >= 0 && s.dimTo < 24) o.dimTo = s.dimTo | 0;
-  if (/^NO[1-5]$/.test(s.area)) o.area = s.area;
-  return o;
+  if (/^NO[1-5]$/.test(s.area)) o.area = s.area;  return o;
 }
 // ---- LOGIC END ----
 
@@ -426,7 +488,7 @@ const store = {
 };
 const q = new URLSearchParams(location.search);
 const cfg = {
-  stop: q.get('stop') || CONFIG.stop,
+  stop: q.get('stop') || '',   // empty: use CONFIG.stops
   client: q.get('client') || CONFIG.clientName,
   lat: +(q.get('lat') || CONFIG.lat),
   lon: +(q.get('lon') || CONFIG.lon),
@@ -440,8 +502,9 @@ const julOn = now => S.jul === 'on' || (S.jul === 'auto' && isChristmasSeason(no
 // Last data (also cached on the iPad so the app opens with data when offline)
 const wx = store.get('kjokken-wx') || { data: null, t: null };
 const pr = store.get('kjokken-pr') || { hours: null, day: null, area: null, t: null };
-const dep = store.get('kjokken-dep') || { stopId: null, stopName: null, calls: null, t: null, query: null };
-if (dep.query !== cfg.stop) { dep.stopId = null; dep.stopName = null; dep.calls = null; }
+// groups: [{ name, calls }], one per stop. stopId/stopName are only for a `?stop=` in the address.
+const dep = store.get('kjokken-dep2') || { stopId: null, stopName: null, groups: null, t: null, query: null };
+if (dep.query !== cfg.stop) { dep.stopId = null; dep.stopName = null; dep.groups = null; }
 const failed = { weather: false, price: false, departures: false };
 
 /* ---------- Building the grid ---------- */
@@ -583,17 +646,6 @@ function renderPrice() {
 
 /* ---------- Departures (Entur) ---------- */
 const ENTUR_GQL = 'https://api.entur.io/journey-planner/v3/graphql';
-const DEP_QUERY = `query($id: String!, $n: Int!) {
-  stopPlace(id: $id) {
-    name
-    estimatedCalls(numberOfDepartures: $n, timeRange: 86400) {
-      realtime cancellation aimedDepartureTime expectedDepartureTime
-      destinationDisplay { frontText }
-      quay { publicCode }
-      serviceJourney { line { publicCode transportMode } }
-    }
-  }
-}`;
 async function resolveStop() {
   if (/^NSR:StopPlace:\d+$/.test(cfg.stop)) { dep.stopId = cfg.stop; return; }
   const url = `https://api.entur.io/geocoder/v1/autocomplete?text=${encodeURIComponent(cfg.stop)}&layers=venue&size=20`
@@ -608,41 +660,55 @@ let depError = '';
 async function loadDepartures() {
   if (!shows('departures')) return;
   try {
-    if (!dep.stopId) await resolveStop();
+    let stops = CONFIG.stops;
+    if (cfg.stop) {   // ?stop= in the address: show just that stop
+      if (!dep.stopId) await resolveStop();
+      stops = [{ id: dep.stopId, name: dep.stopName }];
+    }
+    // One question for all stops, so Entur is asked as often as before.
+    const variables = { n: 20 };
+    stops.forEach((s, i) => { variables['id' + i] = s.id; });
     const res = await fetch(ENTUR_GQL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'ET-Client-Name': cfg.client },
-      body: JSON.stringify({ query: DEP_QUERY, variables: { id: dep.stopId, n: 14 } }),
+      body: JSON.stringify({ query: depQuery(stops.length), variables: variables }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const j = await res.json();
-    if (j.errors || !j.data || !j.data.stopPlace) throw new Error('Ugyldig svar fra Entur');
-    dep.stopName = j.data.stopPlace.name; dep.calls = j.data.stopPlace.estimatedCalls;
+    // A problem with one stop must not hide the others: only fail when no stop answered.
+    if (!j.data || !stops.some((s, i) => j.data['s' + i])) throw new Error('Ugyldig svar fra Entur');
+    dep.groups = stops.map((s, i) => {
+      const sp = j.data['s' + i];
+      return { name: s.name || (sp && sp.name) || '', calls: sp ? filterCalls(sp.estimatedCalls, s) : null };
+    });
     dep.t = Date.now(); dep.query = cfg.stop; failed.departures = false; depError = '';
-    store.set('kjokken-dep', dep);
+    store.set('kjokken-dep2', dep);
   } catch (e) { failed.departures = true; depError = e.message; }
   renderDepartures();
+}
+function depRow(x, now) {
+  const line = x.serviceJourney.line, mode = (line.transportMode || 'bus').toLowerCase();
+  const exp = new Date(x.expectedDepartureTime), aim = new Date(x.aimedDepartureTime);
+  const late = (exp - aim) / 60e3, w = whenText(exp, now);
+  const note = !x.cancellation && late >= 2 ? `<small>Forsinket · rute ${hhmm(aim)}</small>` : '';
+  const when = x.cancellation ? '<div class="when cancel">Innstilt</div>'
+    : `<div class="when${w.soon ? ' soon' : ''}">${x.realtime ? '<span class="rt"></span>' : ''}${w.text}</div>`;
+  return `<div class="dep"><div class="line ${esc(mode)}">${esc(line.publicCode || '')}</div>
+    <div class="dest">${esc(x.destinationDisplay.frontText)}${note}</div>${when}</div>`;
 }
 function renderDepartures() {
   const now = new Date();
   each('departures', (c, box) => {
-    box.querySelector('h2').textContent = dep.stopName ? 'Avganger · ' + dep.stopName : 'Avganger';
-    if (!dep.calls) { c.innerHTML = `<div class="msg">${esc(failed.departures ? depError || 'Ingen avganger' : 'Laster avganger …')}</div>`; return; }
-    const max = box.classList.contains('wide') ? 10 : 7;
-    const list = dep.calls.filter(x => new Date(x.expectedDepartureTime) > now - 30e3).slice(0, max);
-    if (!list.length) { c.innerHTML = '<div class="msg">Ingen avganger</div>'; return; }
-    c.innerHTML = '<div class="deps">' + list.map(x => {
-      const line = x.serviceJourney.line, mode = (line.transportMode || 'bus').toLowerCase();
-      const exp = new Date(x.expectedDepartureTime), aim = new Date(x.aimedDepartureTime);
-      const late = (exp - aim) / 60e3, w = whenText(exp, now);
-      const note = !x.cancellation && late >= 2 ? `<small>Forsinket · rute ${hhmm(aim)}</small>` : '';
-      const when = x.cancellation ? '<div class="when cancel">Innstilt</div>'
-        : `<div class="when${w.soon ? ' soon' : ''}">${x.realtime ? '<span class="rt"></span>' : ''}${w.text}</div>`;
-      return `<div class="dep"><div class="line ${esc(mode)}">${esc(line.publicCode || '')}</div>
-        <div class="dest">${esc(x.destinationDisplay.frontText)}${note}</div>${when}</div>`;
-    }).join('') + '</div>';
+    if (!dep.groups) { c.innerHTML = `<div class="msg">${esc(failed.departures ? depError || 'Ingen avganger' : 'Laster avganger …')}</div>`; return; }
+    // One small heading per stop; the rows are shared fairly between the stops.
+    const groups = groupRows(dep.groups, now, box.classList.contains('wide') ? 10 : 7);
+    const html = '<div class="deps grouped">' + groups.map(g => '<div class="dep-group">'
+      + `<div class="dep-stop">${esc(g.name)}</div>`
+      + (g.calls.length ? g.calls.map(x => depRow(x, now)).join('') : `<div class="dep-none">${g.failed ? '⚠ Kunne ikke hente avganger' : 'Ingen avganger'}</div>`)
+      + '</div>').join('') + '</div>';
+    if (c.innerHTML !== html) c.innerHTML = html;
   });
-  setStatus('departures', dep.calls ? dep.t : null);
+  setStatus('departures', dep.groups ? dep.t : null);
 }
 
 /* ---------- Christmas decorations ---------- */

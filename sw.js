@@ -1,5 +1,5 @@
 // Offline support for Kjøkken. Bump VERSION when files change.
-const VERSION = 'kjokken-v1';
+const VERSION = 'kjokken-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
