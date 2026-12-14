@@ -202,11 +202,15 @@
   body.jul .line { background: var(--badge-bg); color: var(--badge-fg); }
   body.jul .line.metro, body.jul .line.tram, body.jul .line.rail, body.jul .line.water { background: var(--badge2-bg); color: var(--badge2-fg); }
   body.jul .actions .primary { color: var(--forest); }
-  /* Top bar: countdown left, the clock in the middle, the day and date right. */
+  /* Top bar: countdown left, the clock in the middle, the day and date right.
+     Three equal columns with the same gap as the grid, each text centred, so with
+     three boxes the countdown, clock and date each sit centred over their box. */
   body.jul #topbar { align-items: center; }
-  body.jul #xmas { -webkit-box-ordinal-group: 1; order: 1; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; overflow: hidden; font-size: 3.8vh; color: var(--text); }
-  body.jul #clock { -webkit-box-ordinal-group: 2; order: 2; color: var(--text); }
-  body.jul #date { -webkit-box-ordinal-group: 3; order: 3; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; overflow: hidden; text-align: right;
+  body.jul #xmas { -webkit-box-ordinal-group: 1; order: 1; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; overflow: hidden; text-align: center;
+                   font-size: 3.8vh; color: var(--text); }
+  body.jul #clock { -webkit-box-ordinal-group: 2; order: 2; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; text-align: center;
+                    margin: 0 1.2vw; color: var(--text); }
+  body.jul #date { -webkit-box-ordinal-group: 3; order: 3; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; overflow: hidden; text-align: center;
                    font-size: 3.8vh; color: var(--text); }
   /* The garland is a still picture (an SVG drawn once by garlandSvg()), so nothing animates on old iPads. */
   #lights { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none; line-height: 0; }
@@ -256,6 +260,8 @@
     #settings { top: auto; left: 0; width: auto; height: 55vh; border-left: 0; border-top: 1px solid var(--line); padding: 2.4vh 4vw 4vh; }
     body.setup #app { right: 0; bottom: 55vh; }
     #topbar { flex-wrap: wrap; }
+    body.jul #clock { -webkit-flex: 0 1 auto; flex: 0 1 auto; margin: 0; text-align: left; }
+    body.jul #date { text-align: right; }
     body.jul #xmas { order: 4; -webkit-flex: 1 1 100%; flex: 1 1 100%; text-align: center; margin-top: .6vh; font-size: 3.8vh; }
   }
 </style>
