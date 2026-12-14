@@ -51,7 +51,8 @@
   body.jul #xmas { display: block; }
 
   /* Grid of boxes */
-  #grid { flex: 1; min-height: 0; display: grid; grid-gap: 1.2vh 1.2vw; gap: 1.2vh 1.2vw; }
+  /* Row height is set by fit(); the boxes sit in the middle of the space below the clock strip. */
+  #grid { flex: 1; min-height: 0; display: grid; grid-gap: 1.2vh 1.2vw; gap: 1.2vh 1.2vw; align-content: center; }
 
   /* A box. Its font-size is set by JS (fit()), and everything inside is sized in em,
      so each building block scales to the size of its box. */
@@ -74,9 +75,9 @@
 
   /* Weather block */
   .b-weather .content { display: grid; grid-template-columns: 100%;
-    grid-template-rows: auto auto 1fr; grid-template-areas: "left" "hours" "tom"; }
+    grid-template-rows: auto auto auto; grid-template-areas: "left" "hours" "days"; align-content: start; }
   .b-weather.wide .content { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr;
-    grid-template-areas: "left hours" "tom hours"; grid-column-gap: 6em; }
+    grid-template-areas: "left hours" "days hours"; grid-column-gap: 6em; }
   .wx-left { grid-area: left; }
   .wx-now { display: flex; align-items: center; }
   .wx-icon { font-size: 16em; line-height: 1; margin-right: .1em; }
@@ -90,12 +91,16 @@
   .wx-hours .tp { font-size: 4.6em; font-weight: 600; }
   .wx-hours .p { font-size: 3.6em; color: var(--accent); text-align: right; }
   .wx-hours .p.zero { color: var(--dim); }
-  .wx-tom { grid-area: tom; align-self: end; border-top: 1px solid var(--line); padding-top: 1.6em; margin-top: 1.6em;
-            white-space: nowrap; }
-  .wx-tom span { margin-right: 1.2em; }
-  .wx-tom .lbl { font-size: 3.2em; color: var(--muted); margin-right: .45em; }
-  .wx-tom .lo, .wx-tom .hi { font-size: 4.4em; font-weight: 600; margin-right: .3em; }
-  .wx-tom .lo { color: var(--accent); } .wx-tom .hi { color: var(--amber); }
+  /* The week: one column per day, right under the hours */
+  .wx-days { grid-area: days; display: -webkit-flex; display: flex; border-top: 1px solid var(--line);
+             padding-top: 1.4em; margin-top: 1.8em; text-align: center; }
+  .wx-days .d { -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; }
+  .wx-days .n { font-size: 3.2em; color: var(--muted); }
+  .wx-days .i { font-size: 6em; line-height: 1.1; }
+  .wx-days .i .wi { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: middle; }
+  .wx-days .hi, .wx-days .lo { font-size: 3.6em; font-weight: 600; }
+  .wx-days .hi { color: var(--amber); } .wx-days .lo { color: var(--accent); }
+  .b-weather.wide .wx-days { margin-top: .6em; }
 
   /* Price block */
   .b-price .content { display: grid; grid-template-columns: 100%; grid-template-rows: auto 1fr;
@@ -198,7 +203,7 @@
   body.jul #clock, body.jul .c-time, body.jul .wx-temp, body.jul .pr-big { font-weight: 400; letter-spacing: 0; }
   body.jul #xmas, body.jul .c-xmas { font-family: var(--serif); }
   body.jul .dep-stop { color: var(--gold); letter-spacing: .14em; border-bottom-color: var(--line); }
-  body.jul .wx-tom { border-top-color: var(--line); }
+  body.jul .wx-days { border-top-color: var(--line); }
   body.jul .line { background: var(--badge-bg); color: var(--badge-fg); }
   body.jul .line.metro, body.jul .line.tram, body.jul .line.rail, body.jul .line.water { background: var(--badge2-bg); color: var(--badge2-fg); }
   body.jul .actions .primary { color: var(--forest); }
@@ -383,15 +388,28 @@ function parseWeather(json, now) {
   return { now: row(ts[ci]), next: next };
 }
 
-/** Min/max temperature for tomorrow (Oslo date), or null. */
-function tomorrowTemps(json, now) {
+/** Forecast for the next `n` days after today (Oslo dates): weekday, min/max and a symbol.
+    The symbol is the one closest to midday. Days with no data are left out. */
+const WEEKDAYS = ['Søn', 'Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør'];
+function weekDays(json, now, n) {
   const ts = (json && json.properties && json.properties.timeseries) || [];
-  const p = osloParts(now);
-  const t = new Date(Date.UTC(p.y, p.m - 1, p.d + 1));
-  const key = `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
-  const temps = ts.filter(x => osloDateKey(new Date(x.time)) === key)
-    .map(x => x.data.instant.details.air_temperature).filter(v => typeof v === 'number');
-  return temps.length ? { min: Math.min.apply(null, temps), max: Math.max.apply(null, temps) } : null;
+  const p = osloParts(now), days = [];
+  for (let k = 1; k <= n; k++) {
+    const t = new Date(Date.UTC(p.y, p.m - 1, p.d + k));
+    const key = `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+    let min = Infinity, max = -Infinity, symbol = '', best = 99;
+    ts.forEach(x => {
+      const d = new Date(x.time);
+      if (osloDateKey(d) !== key) return;
+      const v = x.data.instant.details.air_temperature;
+      if (typeof v === 'number') { min = Math.min(min, v); max = Math.max(max, v); }
+      const nx = x.data.next_6_hours || x.data.next_1_hours;
+      const dist = Math.abs(osloParts(d).h - 12);
+      if (nx && nx.summary && dist < best) { best = dist; symbol = nx.summary.symbol_code; }
+    });
+    if (min <= max) days.push({ key: key, day: WEEKDAYS[t.getUTCDay()], min: min, max: max, symbol: symbol });
+  }
+  return days;
 }
 
 function symbolEmoji(code) {
@@ -493,9 +511,9 @@ function inNight(hour, from, to) {
 /** Size (in box-units) each block needs, in normal and wide form. */
 const BLOCK_SPEC = {
   clock:      { normal: { w: 92,  h: 56 } },
-  weather:    { normal: { w: 86,  h: 94 }, wide: { w: 134, h: 58 } },
+  weather:    { normal: { w: 86,  h: 110 }, wide: { w: 134, h: 66 } },
   price:      { normal: { w: 62,  h: 80 }, wide: { w: 136, h: 50 } },
-  departures: { normal: { w: 62,  h: 80 }, wide: { w: 136, h: 62 } },
+  departures: { normal: { w: 62,  h: 86 }, wide: { w: 136, h: 62 } },
 };
 /** Pick font unit (px) and form for a block in a box of w×h px. */
 function fitBlock(block, w, h) {
@@ -504,6 +522,19 @@ function fitBlock(block, w, h) {
   const uW = spec.wide ? Math.min(w / spec.wide.w, h / spec.wide.h) : 0;
   // Prefer the wide form in wide boxes, even if its text ends up slightly smaller.
   return uW >= uN * 0.85 ? { u: uW, wide: true } : { u: uN, wide: false };
+}
+
+/** Height (px) of the boxes, the same for all: what the departures box needs at its width
+    (it is the template), or else the tallest need among the boxes; never more than `room`.
+    `boxes` is [{ block, w }]. */
+function boxHeight(boxes, room) {
+  const need = b => {
+    const f = fitBlock(b.block, b.w, Infinity), spec = BLOCK_SPEC[b.block];
+    return f.u * (f.wide ? spec.wide : spec.normal).h;
+  };
+  const dep = boxes.filter(b => b.block === 'departures');
+  const list = dep.length ? dep : boxes;
+  return Math.max(0, Math.floor(Math.min(room, Math.max.apply(null, list.map(need)))));
 }
 
 const DEFAULTS = { layout: 3, topbar: true, blocks: ['weather', 'price', 'departures'],
@@ -657,13 +688,14 @@ const failed = { weather: false, price: false, departures: false };
 
 /* ---------- Building the grid ---------- */
 const TITLES = { clock: '', weather: 'Vær', price: 'Strømpris', departures: 'Avganger' };
+let gridRows = '';   // last row setting, so fit() only touches the grid when it changes
 function buildGrid() {
   const grid = $('grid');
   const portrait = innerHeight > innerWidth;
   const cols = { 1: 'minmax(0,1fr)', 2: 'minmax(0,1.1fr) minmax(0,1fr)', 3: 'minmax(0,1.25fr) minmax(0,1.15fr) minmax(0,1fr)' }[S.layout];
   grid.style.gridTemplateColumns = portrait ? '100%' : cols;
   grid.className = 'n' + S.layout;
-  grid.style.gridTemplateRows = portrait ? `repeat(${S.layout}, minmax(0,1fr))` : 'minmax(0,1fr)';
+  gridRows = '';   // fit() sets the row height
   grid.innerHTML = activeBlocks().map(b =>
     `<section class="box b-${b}" data-block="${b}">${TITLES[b] ? `<h2>${TITLES[b]}</h2>` : ''}<div class="content"></div>${b === 'clock' ? '' : '<div class="status"></div>'}</section>`
   ).join('');
@@ -673,10 +705,17 @@ function buildGrid() {
   renderAll();
 }
 function fit() {
-  const boxes = document.querySelectorAll('.box');
+  const grid = $('grid'), boxes = document.querySelectorAll('.box');
+  if (!boxes.length) return;
+  // All boxes get the same height, just enough for the departures box (see boxHeight()).
+  const rows = innerHeight > innerWidth ? boxes.length : 1, gap = innerHeight * 0.012, list = [];
+  for (let i = 0; i < boxes.length; i++) list.push({ block: boxes[i].getAttribute('data-block'), w: boxes[i].getBoundingClientRect().width });
+  const h = boxHeight(list, (grid.clientHeight - gap * (rows - 1)) / rows);
+  const tr = `repeat(${rows}, ${h}px)`;
+  if (tr !== gridRows) { grid.style.gridTemplateRows = tr; gridRows = tr; }
   for (let i = 0; i < boxes.length; i++) {
-    const el = boxes[i], r = el.getBoundingClientRect();
-    const f = fitBlock(el.getAttribute('data-block'), r.width, r.height);
+    const el = boxes[i];
+    const f = fitBlock(list[i].block, list[i].w, h);
     el.style.fontSize = f.u.toFixed(2) + 'px';
     el.classList.toggle('wide', f.wide);
   }
@@ -732,7 +771,7 @@ async function loadWeather() {
 const wxIcon = code => document.body.classList.contains('jul') ? weatherIcon(code) : symbolEmoji(code);
 function renderWeather() {
   const w = wx.data && parseWeather(wx.data, new Date());
-  const tm = wx.data && tomorrowTemps(wx.data, new Date());
+  const days = wx.data ? weekDays(wx.data, new Date(), 7) : [];
   each('weather', c => {
     if (!w) { c.innerHTML = `<div class="msg">${failed.weather ? 'Ingen værdata' : 'Laster vær …'}</div>`; return; }
     const n = w.now;
@@ -746,7 +785,8 @@ function renderWeather() {
         <div class="tp">${Math.round(h.temp)}°</div><div class="p${p ? '' : ' zero'}">${fmt1(p)} mm</div>`;
     });
     html += '</div>';
-    if (tm) html += `<div class="wx-tom"><span class="lbl">I morgen</span><span class="lo">${Math.round(tm.min)}°</span><span class="lbl">til</span><span class="hi">${Math.round(tm.max)}°</span></div>`;
+    if (days.length) html += '<div class="wx-days">' + days.map(d => `<div class="d"><div class="n">${d.day}</div>`
+      + `<div class="i">${wxIcon(d.symbol)}</div><div class="hi">${Math.round(d.max)}°</div><div class="lo">${Math.round(d.min)}°</div></div>`).join('') + '</div>';
     c.innerHTML = html;
   });
   setStatus('weather', wx.t);

@@ -33,6 +33,8 @@ The files are already in this repository. To publish them:
   - **Nattdemping** (night dimming): a darker screen between the hours you choose. A tap brightens it for a minute.
   - **Prisområde** (price area): NO1–NO5
 - The choices are saved on the iPad.
+- All boxes have the same height: just enough for the departures box (or, without it, the tallest block), centred below the clock strip.
+- The weather box shows the next hours and, below them, the next 7 days (weekday, picture, high and low).
 - The app reloads every night at 03:30, which also picks up new versions.
 
 ## Changing the fixed settings
